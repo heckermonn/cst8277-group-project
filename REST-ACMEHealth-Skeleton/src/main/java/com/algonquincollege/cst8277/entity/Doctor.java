@@ -30,27 +30,33 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 /**
  * The persistent class for the doctor database table.
  */
-//TODO D01 - Add the missing annotations.
-//TODO D02 - Do we need a mapped super class?  If so, which one?
-public class Doctor implements Serializable {
+@Entity(name = "Doctor")
+@Table(name = "doctor")
+@AttributeOverride(name = "id", column = @Column(name = "doctor_id"))
+@NamedQuery(name = Doctor.ALL_DOCTORS_QUERY, query = "SELECT DISTINCT d FROM Doctor d LEFT JOIN FETCH d.appointments")
+// Yes - PojoBase (id, version, created, updated)
+public class Doctor extends PojoBase implements Serializable {
 	private static final long serialVersionUID = 1L;
 	
 	public static final String ALL_DOCTORS_QUERY = "Doctor.findAll";
 
-	// TODO D03 - Add annotations.
+	@Basic(optional = false)
+	@Column(name = "first_name", nullable = false, length = 50)
 	protected String firstName;
 
-	// TODO D04 - Add annotations.
+	@Basic(optional = false)
+	@Column(name = "last_name", nullable = false, length = 50)
 	protected String lastName;
 
-	// TODO D05 - Add annotations.
+	@Basic(optional = true)
+	@Column(name = "credential", nullable = true, length = 45)
 	protected String credential;
 
-	// TODO D06 - Add annotations for 1:M relation.  What should be the cascade and fetch types?
-	// TODO D07 - Add other missing annotations.
+	@OneToMany(cascade = CascadeType.MERGE, fetch = FetchType.LAZY, mappedBy = "doctor")
+	@JsonIgnore
 	protected Set<Appointment> appointments = new HashSet<>();
 	
-	// TODO D08 - Add annotations.
+	@Transient
 	protected boolean editable = false;
 
 	public Doctor() {

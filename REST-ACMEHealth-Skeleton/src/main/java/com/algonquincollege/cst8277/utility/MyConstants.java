@@ -44,6 +44,15 @@ public interface MyConstants {
     
     //TODO MC01 - Add your own constants here.
 
+    // Appointment resource constants
+    public static final String APPOINTMENT_RESOURCE_NAME = "appointment";
+    public static final String PATIENT_ID_ELEMENT = "patientId";
+    public static final String PROCEDURE_ID_ELEMENT = "procedureId";
+    public static final String DOCTOR_ID_ELEMENT = "doctorId";
+    public static final String APPOINTMENT_BY_PATIENT_PATH = "/patient/{" + PATIENT_ID_ELEMENT + "}";
+    public static final String APPOINTMENT_PATH = APPOINTMENT_BY_PATIENT_PATH + "/procedure/{" + PROCEDURE_ID_ELEMENT + "}";
+    public static final String APPOINTMENT_DOCTOR_PATH = APPOINTMENT_PATH + "/doctor/{" + DOCTOR_ID_ELEMENT + "}";
+
     
     
     public static final String ACCESS_REQUIRES_AUTHENTICATION =

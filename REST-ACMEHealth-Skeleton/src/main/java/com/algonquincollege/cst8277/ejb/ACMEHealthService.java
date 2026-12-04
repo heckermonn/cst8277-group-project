@@ -34,6 +34,7 @@ import java.util.Set;
 import jakarta.ejb.Singleton;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
@@ -106,7 +107,9 @@ public class ACMEHealthService implements Serializable {
         String pwHash = pbAndjPasswordHash.generate(DEFAULT_USER_PASSWORD.toCharArray());
         userForNewPatient.setPwHash(pwHash);
         userForNewPatient.setPatient(newPatient);
-        SecurityRole userRole = /* TODO ACMEHS02 - Use NamedQuery on SecurityRole to find USER_ROLE */ null;
+        TypedQuery<SecurityRole> findRole = em.createNamedQuery(SecurityRole.SECURITY_ROLE_BY_NAME, SecurityRole.class);
+        findRole.setParameter(PARAM1, USER_ROLE);
+        SecurityRole userRole = findRole.getSingleResult();
         userForNewPatient.getRoles().add(userRole);
         userRole.getUsers().add(userForNewPatient);
         em.persist(userForNewPatient);
@@ -140,12 +143,22 @@ public class ACMEHealthService implements Serializable {
         Patient patient = getPatientById(id);
         if (patient != null) {
             em.refresh(patient);
-            /* TODO ACMEHS03 - Use NamedQuery on SecurityRole to find this related Patient
-               so that when we remove it, the relationship from SECURITY_USER table
-               is not dangling*/
-            TypedQuery<SecurityUser> findUser = null;
+            // Find the SecurityUser linked to this patient so the security_user row is not left dangling
+            TypedQuery<SecurityUser> findUser = em.createNamedQuery(SecurityUser.SECURITY_USER_BY_PATIENT_ID, SecurityUser.class);
+            findUser.setParameter(PARAM1, id);
             SecurityUser sUser = null;
-            em.remove(sUser);
+            try {
+                sUser = findUser.getSingleResult();
+            } catch (NoResultException e) {
+                LOG.debug("no SecurityUser linked to patient {}", id);
+            }
+            if (sUser != null) {
+                em.remove(sUser);
+            }
+            // appointment.patient_id is a FK with no cascade on the DB, so remove the patient's appointments first
+            for (Appointment appointment : getAppointmentsForPatient(id)) {
+                em.remove(em.merge(appointment));
+            }
             em.remove(patient);
         }
         return patient;
@@ -163,6 +176,132 @@ public class ACMEHealthService implements Serializable {
     }
 
 	//TODO ACMEHS04 - Add the rest of your CRUD methods here.
+
+    // ---------------------------------------------------------------------------------------------
+    // Appointment
+    // ---------------------------------------------------------------------------------------------
+
+    public List<Appointment> getAllAppointments() {
+        return em.createNamedQuery(Appointment.ALL_APPOINTMENTS_QUERY_NAME, Appointment.class).getResultList();
+    }
+
+    public List<Appointment> getAppointmentsForPatient(int patientId) {
+        TypedQuery<Appointment> query = em.createNamedQuery(Appointment.QUERY_APPOINTMENTS_BY_PATIENT, Appointment.class);
+        query.setParameter(PARAM1, patientId);
+        return query.getResultList();
+    }
+
+    /**
+     * @return the appointment for this patient and procedure, or null if there is none
+     */
+    public Appointment getAppointment(int patientId, int procedureId) {
+        TypedQuery<Appointment> query = em.createNamedQuery(Appointment.QUERY_SPECIFIC_APPOINTMENT, Appointment.class);
+        query.setParameter(PARAM1, patientId);
+        query.setParameter("param2", procedureId);
+        try {
+            return query.getSingleResult();
+        } catch (NoResultException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Set up a new appointment relating a patient to a procedure (and optionally a doctor).
+     *
+     * @param newAppointment - holds year, quarter, appointmentStatus and optionally doctor (by id)
+     * @return the persisted appointment, or null if the patient, procedure or doctor does not exist.
+     *         Callers should check getAppointment() first: a duplicate key would fail on commit.
+     */
+    @Transactional
+    public Appointment persistAppointment(int patientId, int procedureId, Appointment newAppointment) {
+        Patient patient = em.find(Patient.class, patientId);
+        Procedure procedure = em.find(Procedure.class, procedureId);
+        if (patient == null || procedure == null) {
+            return null;
+        }
+        Doctor doctor = null;
+        if (newAppointment.getDoctor() != null) {
+            doctor = em.find(Doctor.class, newAppointment.getDoctor().getId());
+            if (doctor == null) {
+                return null;
+            }
+        }
+        Appointment appointment = new Appointment();
+        appointment.setPatient(patient);
+        appointment.setProcedure(procedure);
+        appointment.setDoctor(doctor);
+        appointment.setYear(newAppointment.getYear());
+        appointment.setQuarter(newAppointment.getQuarter());
+        appointment.setAppointmentStatus(newAppointment.getAppointmentStatus());
+        em.persist(appointment);
+        // keep both sides of the bi-directional relationships in sync
+        patient.getAppointments().add(appointment);
+        procedure.getAppointments().add(appointment);
+        if (doctor != null) {
+            doctor.getAppointments().add(appointment);
+        }
+        return appointment;
+    }
+
+    /**
+     * Update the year, quarter and status of an existing appointment.
+     *
+     * @return the updated appointment, or null if it does not exist
+     */
+    @Transactional
+    public Appointment updateAppointment(int patientId, int procedureId, Appointment appointmentWithUpdates) {
+        // fetch-join query (not em.find) so patient/procedure/doctor are initialized for JSON after the transaction
+        Appointment appointment = getAppointment(patientId, procedureId);
+        if (appointment == null) {
+            return null;
+        }
+        appointment.setYear(appointmentWithUpdates.getYear());
+        appointment.setQuarter(appointmentWithUpdates.getQuarter());
+        appointment.setAppointmentStatus(appointmentWithUpdates.getAppointmentStatus());
+        em.flush();
+        return appointment;
+    }
+
+    /**
+     * Assign (or re-assign) a doctor to an existing appointment.
+     *
+     * @return the updated appointment, or null if the appointment or doctor does not exist
+     */
+    @Transactional
+    public Appointment assignDoctorToAppointment(int patientId, int procedureId, int doctorId) {
+        Appointment appointment = getAppointment(patientId, procedureId);
+        Doctor doctor = em.find(Doctor.class, doctorId);
+        if (appointment == null || doctor == null) {
+            return null;
+        }
+        Doctor previousDoctor = appointment.getDoctor();
+        if (previousDoctor != null) {
+            previousDoctor.getAppointments().remove(appointment);
+        }
+        appointment.setDoctor(doctor);
+        doctor.getAppointments().add(appointment);
+        em.flush();
+        return appointment;
+    }
+
+    /**
+     * @return the deleted appointment, or null if it does not exist
+     */
+    @Transactional
+    public Appointment deleteAppointment(int patientId, int procedureId) {
+        Appointment appointment = getAppointment(patientId, procedureId);
+        if (appointment == null) {
+            return null;
+        }
+        Appointment managed = em.merge(appointment);
+        managed.getPatient().getAppointments().remove(managed);
+        managed.getProcedure().getAppointments().remove(managed);
+        if (managed.getDoctor() != null) {
+            managed.getDoctor().getAppointments().remove(managed);
+        }
+        em.remove(managed);
+        return appointment;
+    }
 	
 	
 	
