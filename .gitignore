@@ -1,0 +1,7 @@
+target/
+bin/
+.DS_Store
+*.class
+*.log
+.metadata/
+*.code-workspace
