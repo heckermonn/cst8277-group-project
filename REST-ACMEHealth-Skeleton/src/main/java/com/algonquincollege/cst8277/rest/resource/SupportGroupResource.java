@@ -1,16 +1,10 @@
-/********************************************************************************************************
- * File:  SupportGroupResource.java Course Materials CST 8277
- *
- * @author Lu He
- */
 package com.algonquincollege.cst8277.rest.resource;
 
 import static com.algonquincollege.cst8277.utility.MyConstants.ADMIN_ROLE;
-import static com.algonquincollege.cst8277.utility.MyConstants.PATIENT_ID_ELEMENT;
 import static com.algonquincollege.cst8277.utility.MyConstants.RESOURCE_PATH_ID_ELEMENT;
 import static com.algonquincollege.cst8277.utility.MyConstants.RESOURCE_PATH_ID_PATH;
-import static com.algonquincollege.cst8277.utility.MyConstants.SUPPORT_GROUP_ID_ELEMENT;
-import static com.algonquincollege.cst8277.utility.MyConstants.SUPPORT_GROUP_MEMBERSHIP_PATH;
+import static com.algonquincollege.cst8277.utility.MyConstants.SUPPORT_GROUP_MEMBER_PATH;
+import static com.algonquincollege.cst8277.utility.MyConstants.SUPPORT_GROUP_PATIENT_ID_ELEMENT;
 import static com.algonquincollege.cst8277.utility.MyConstants.SUPPORT_GROUP_RESOURCE_NAME;
 import static com.algonquincollege.cst8277.utility.MyConstants.USER_ROLE;
 
@@ -20,8 +14,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.algonquincollege.cst8277.ejb.ACMEHealthService;
+import com.algonquincollege.cst8277.entity.Patient;
 import com.algonquincollege.cst8277.entity.SupportGroup;
-
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJB;
 import jakarta.ws.rs.Consumes;
@@ -36,130 +30,103 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 
-/**
- * Support groups.  Any logged-in user (ADMIN_ROLE or USER_ROLE) can read support groups;
- * only ADMIN_ROLE can create, update, delete, or add a member (Join Support Group).
- *
- * <pre>
- * GET    /supportgroup                                   ADMIN, USER  list all support groups
- * GET    /supportgroup/{id}                              ADMIN, USER  one support group
- * POST   /supportgroup                                   ADMIN        create (chronicCare picks ChronicCare/NonChronicCare)
- * PUT    /supportgroup/{id}                              ADMIN        update name, description, chronicCare
- * PUT    /supportgroup/{groupId}/patient/{patientId}     ADMIN        Join Support Group (add patient as member)
- * DELETE /supportgroup/{id}                              ADMIN        delete (membership rows removed first)
- * </pre>
- *
- * The JSON shows the member count ("memberCount"), not the list of patients.
- */
+// Any logged in user can list/read support groups.
+// Only ADMIN_ROLE can create, update, delete or add a member.
+// The service doesn't throw for not-found/duplicates, so 404/409 are decided here.
 @Path(SUPPORT_GROUP_RESOURCE_NAME)
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 public class SupportGroupResource {
-
     private static final Logger LOG = LogManager.getLogger();
 
     @EJB
     protected ACMEHealthService service;
 
     @GET
-    // Any user can retrieve the list of support groups
-    @RolesAllowed({ADMIN_ROLE, USER_ROLE})
+    @RolesAllowed({ ADMIN_ROLE, USER_ROLE })
     public Response getSupportGroups() {
-        LOG.debug("retrieving all support groups ...");
+        LOG.debug("retrieving all support groups");
         List<SupportGroup> groups = service.getAllSupportGroups();
         return Response.ok(groups).build();
     }
 
     @GET
-    @RolesAllowed({ADMIN_ROLE, USER_ROLE})
+    @RolesAllowed({ ADMIN_ROLE, USER_ROLE })
     @Path(RESOURCE_PATH_ID_PATH)
     public Response getSupportGroupById(@PathParam(RESOURCE_PATH_ID_ELEMENT) int id) {
-        LOG.debug("retrieving support group {}", id);
-        SupportGroup group = service.getSupportGroupById(id);
-        return group == null ? error(Status.NOT_FOUND, "Support group " + id + " not found") : Response.ok(group).build();
+        SupportGroup sg = service.getSupportGroupById(id);
+        return Response.status(sg == null ? Status.NOT_FOUND : Status.OK).entity(sg).build();
     }
 
     @POST
-    @RolesAllowed({ADMIN_ROLE})
+    @RolesAllowed({ ADMIN_ROLE })
     public Response addSupportGroup(SupportGroup newGroup) {
-        LOG.debug("adding support group {}", newGroup);
-        String invalid = validate(newGroup);
-        if (invalid != null) {
-            return error(Status.BAD_REQUEST, invalid);
+        if (!isValid(newGroup)) {
+            return Response.status(Status.BAD_REQUEST).build();
         }
-        // Checked here, not inside the EJB: an exception thrown from the EJB is wrapped and rolls back as a 500
-        if (service.getSupportGroupByName(newGroup.getName()) != null) {
-            return error(Status.CONFLICT, "A support group named '" + newGroup.getName() + "' already exists");
+        // support_group.name is UNIQUE in the db, check first so it's a 409 and not a 500
+        if (nameTaken(newGroup.getName(), -1)) {
+            return Response.status(Status.CONFLICT).build();
         }
         SupportGroup created = service.persistSupportGroup(newGroup);
         return Response.status(Status.CREATED).entity(created).build();
     }
 
     @PUT
-    @RolesAllowed({ADMIN_ROLE})
+    @RolesAllowed({ ADMIN_ROLE })
     @Path(RESOURCE_PATH_ID_PATH)
-    public Response updateSupportGroup(@PathParam(RESOURCE_PATH_ID_ELEMENT) int id, SupportGroup groupWithUpdates) {
-        LOG.debug("updating support group {}", id);
-        String invalid = validate(groupWithUpdates);
-        if (invalid != null) {
-            return error(Status.BAD_REQUEST, invalid);
+    public Response updateSupportGroup(@PathParam(RESOURCE_PATH_ID_ELEMENT) int id, SupportGroup updated) {
+        if (service.getSupportGroupById(id) == null) {
+            return Response.status(Status.NOT_FOUND).build();
         }
-        SupportGroup sameName = service.getSupportGroupByName(groupWithUpdates.getName());
-        if (sameName != null && sameName.getId() != id) {
-            return error(Status.CONFLICT, "A support group named '" + groupWithUpdates.getName() + "' already exists");
+        if (!isValid(updated)) {
+            return Response.status(Status.BAD_REQUEST).build();
         }
-        SupportGroup updated = service.updateSupportGroupById(id, groupWithUpdates);
-        return updated == null ? error(Status.NOT_FOUND, "Support group " + id + " not found") : Response.ok(updated).build();
+        if (nameTaken(updated.getName(), id)) {
+            return Response.status(Status.CONFLICT).build();
+        }
+        SupportGroup sg = service.updateSupportGroupById(id, updated);
+        return Response.ok(sg).build();
     }
 
-    @PUT
-    // Join Support Group (create a new support group membership)
-    @RolesAllowed({ADMIN_ROLE})
-    @Path(SUPPORT_GROUP_MEMBERSHIP_PATH)
-    public Response joinSupportGroup(@PathParam(SUPPORT_GROUP_ID_ELEMENT) int groupId,
-        @PathParam(PATIENT_ID_ELEMENT) int patientId) {
-        LOG.debug("adding patient {} to support group {}", patientId, groupId);
-        SupportGroup group = service.getSupportGroupById(groupId);
-        if (group == null || service.getPatientById(patientId) == null) {
-            return error(Status.NOT_FOUND, "Support group " + groupId + " or patient " + patientId + " not found");
+    // Join Support Group: POST /supportgroup/{id}/patient/{patientId}
+    @POST
+    @RolesAllowed({ ADMIN_ROLE })
+    @Path(SUPPORT_GROUP_MEMBER_PATH)
+    public Response joinSupportGroup(@PathParam(RESOURCE_PATH_ID_ELEMENT) int id,
+                                     @PathParam(SUPPORT_GROUP_PATIENT_ID_ELEMENT) int patientId) {
+        SupportGroup sg = service.getSupportGroupById(id);
+        Patient p = service.getPatientById(patientId);
+        if (sg == null || p == null) {
+            return Response.status(Status.NOT_FOUND).build();
         }
-        // compare ids: PojoBase.hashCode is identity based, so Set.contains is not reliable across transactions
-        if (group.getPatients().stream().anyMatch(p -> p.getId() == patientId)) {
-            return error(Status.CONFLICT, "Patient " + patientId + " is already a member of support group " + groupId);
+        // compare ids, not contains(p): p and the fetched patients are different objects and
+        // PojoBase.hashCode() is identity based, so contains() would always be false here
+        if (sg.getPatients().stream().anyMatch(member -> member.getId() == patientId)) {
+            return Response.status(Status.CONFLICT).build();
         }
-        SupportGroup joined = service.addPatientToSupportGroup(groupId, patientId);
+        SupportGroup joined = service.addPatientToSupportGroup(id, patientId);
         return Response.ok(joined).build();
     }
 
     @DELETE
-    // Only an ADMIN_ROLE user can delete any entities
-    @RolesAllowed({ADMIN_ROLE})
+    @RolesAllowed({ ADMIN_ROLE })
     @Path(RESOURCE_PATH_ID_PATH)
     public Response deleteSupportGroup(@PathParam(RESOURCE_PATH_ID_ELEMENT) int id) {
-        LOG.debug("deleting support group {}", id);
-        SupportGroup deleted = service.deleteSupportGroupById(id);
-        return deleted == null ? error(Status.NOT_FOUND, "Support group " + id + " not found") : Response.ok(deleted).build();
+        SupportGroup sg = service.deleteSupportGroupById(id);
+        return Response.status(sg == null ? Status.NOT_FOUND : Status.OK).entity(sg).build();
     }
 
-    /**
-     * Check the request body before it reaches the database, so bad input is a 400 and not a 500.
-     *
-     * @return a message describing what is wrong, or null if the support group is valid
-     */
-    protected String validate(SupportGroup group) {
-        if (group == null) {
-            return "Request body is required";
-        }
-        if (group.getName() == null || group.getName().isBlank() || group.getName().length() > 100) {
-            return "name is required (max 100 characters)";
-        }
-        if (group.getDescription() == null || group.getDescription().isBlank() || group.getDescription().length() > 100) {
-            return "description is required (max 100 characters)";
-        }
-        return null;
+    // name and description are NOT NULL (max 100) in the db, check first so it's a 400 and not a 500
+    private static boolean isValid(SupportGroup group) {
+        return group != null
+            && group.getName() != null && !group.getName().isBlank() && group.getName().length() <= 100
+            && group.getDescription() != null && !group.getDescription().isBlank()
+            && group.getDescription().length() <= 100;
     }
 
-    private static Response error(Status status, String message) {
-        return Response.status(status).entity(new HttpErrorResponse(status.getStatusCode(), message)).build();
+    private boolean nameTaken(String name, int exceptId) {
+        return service.getAllSupportGroups().stream()
+            .anyMatch(g -> g.getName().equalsIgnoreCase(name) && g.getId() != exceptId);
     }
 }
