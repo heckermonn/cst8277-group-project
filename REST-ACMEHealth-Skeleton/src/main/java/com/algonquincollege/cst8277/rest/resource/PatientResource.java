@@ -111,7 +111,7 @@ public class PatientResource {
     public Response updatePatientById(@PathParam(RESOURCE_PATH_ID_ELEMENT) int id, Patient patientWithUpdates) {
     	Response response = null;
     	Patient updatedPatient = service.updatePatientById(id, patientWithUpdates);
-    	response = Response.ok(updatedPatient).build();
+    	response = Response.status(updatedPatient == null ? Status.NOT_FOUND : Status.OK).entity(updatedPatient).build();
     	return response;
     }
     

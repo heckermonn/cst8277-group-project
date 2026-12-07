@@ -131,12 +131,20 @@ public class ACMEHealthService implements Serializable {
     @Transactional
     public Patient updatePatientById(int id, Patient patientWithUpdates) {
     	Patient patientToBeUpdated = getPatientById(id);
-        if (patientToBeUpdated != null) {
-            em.refresh(patientToBeUpdated);
-            em.merge(patientWithUpdates);
-            em.flush();
+        if (patientToBeUpdated == null) {
+            return null;
         }
-        return patientWithUpdates;
+        // Copy the fields onto the managed patient instead of merging the JSON one: supportGroups and
+        // appointments are @JsonIgnore, so the incoming patient always has empty sets, and merging it
+        // deleted the patient's support_group_membership rows (Patient owns that join table).
+        // This also makes the path id win over any id in the request body.
+        patientToBeUpdated.setFirstName(patientWithUpdates.getFirstName());
+        patientToBeUpdated.setLastName(patientWithUpdates.getLastName());
+        patientToBeUpdated.setEmail(patientWithUpdates.getEmail());
+        patientToBeUpdated.setPhone(patientWithUpdates.getPhone());
+        patientToBeUpdated.setInsurancePlan(patientWithUpdates.getInsurancePlan());
+        em.flush();
+        return patientToBeUpdated;
     }
 
     /**

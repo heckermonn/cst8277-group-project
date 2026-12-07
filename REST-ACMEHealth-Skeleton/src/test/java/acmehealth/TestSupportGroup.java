@@ -243,4 +243,25 @@ public class TestSupportGroup {
         Response r = webTarget.path(SG).request().get();
         assertThat(r.getStatus(), is(401));
     }
+
+    // cross-part: updating a patient (Part A) must not remove their support group memberships (Part C)
+    @Test
+    public void test19_update_patient_keeps_support_group_membership() {
+        Response created = webTarget.register(adminAuth).path(SG).request()
+            .post(Entity.entity(groupJson("Test Group Patient Update" + RUN, false), MediaType.APPLICATION_JSON));
+        assertThat(created.getStatus(), is(201));
+        String id = String.valueOf(((Number) created.readEntity(JSON_OBJECT).get("id")).intValue());
+        Response joined = webTarget.register(adminAuth).path(SG).path(id + "/patient/1").request()
+            .post(Entity.entity("", MediaType.APPLICATION_JSON));
+        assertThat(joined.getStatus(), is(200));
+
+        Map<String, Object> patient = webTarget.register(adminAuth).path("patient").path("1").request().get(JSON_OBJECT);
+        Response updated = webTarget.register(adminAuth).path("patient").path("1").request()
+            .put(Entity.entity(patient, MediaType.APPLICATION_JSON));
+        assertThat(updated.getStatus(), is(200));
+
+        Map<String, Object> g = webTarget.register(adminAuth).path(SG).path(id).request().get(JSON_OBJECT);
+        assertThat(((Number) g.get("memberCount")).intValue(), is(1));
+        webTarget.register(adminAuth).path(SG).path(id).request().delete().close();
+    }
 }
