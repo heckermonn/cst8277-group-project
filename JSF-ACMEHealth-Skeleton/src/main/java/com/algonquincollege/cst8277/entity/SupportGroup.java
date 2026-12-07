@@ -30,40 +30,57 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 
+import com.algonquincollege.cst8277.rest.serializer.PatientMemberCountSerializer;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonSubTypes.Type;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 
 @SuppressWarnings("unused")
 
 /**
  * The persistent class for the support_group database table.
  */
-//TODO SG01 - Add the missing annotations.
-//TODO SG02 - SupportGroup has subclasses ChronicCare and NonChronicCare.  Look at lecture slides for InheritanceType.
-//TODO SG03 - Do we need a mapped super class?  If so, which one?
-public class SupportGroup implements Serializable {
+@Entity(name = "SupportGroup")
+@Table(name = "support_group")
+@AttributeOverride(name = "id", column = @Column(name = "group_id"))
+@NamedQuery(name = SupportGroup.ALL_SUPPORT_GROUPS_QUERY, query = "SELECT DISTINCT sg FROM SupportGroup sg LEFT JOIN FETCH sg.patients")
+@NamedQuery(name = SupportGroup.SPECIFIC_SUPPORT_GROUP_QUERY, query = "SELECT DISTINCT sg FROM SupportGroup sg LEFT JOIN FETCH sg.patients WHERE sg.id = :param1")
+@NamedQuery(name = SupportGroup.SUPPORT_GROUP_BY_NAME_QUERY, query = "SELECT sg FROM SupportGroup sg WHERE sg.name = :param1")
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "chronic_care", discriminatorType = DiscriminatorType.INTEGER)
+// Yes - PojoBase (id, version, created, updated)
+public class SupportGroup extends PojoBase implements Serializable {
 	private static final long serialVersionUID = 1L;
 	
 	public static final String ALL_SUPPORT_GROUPS_QUERY = "SupportGroup.findAll";
+	public static final String SPECIFIC_SUPPORT_GROUP_QUERY = "SupportGroup.findById";
+	public static final String SUPPORT_GROUP_BY_NAME_QUERY = "SupportGroup.findByName";
 
-	// TODO SG04 - Add the missing annotations.
+	@Basic(optional = false)
+	@Column(name = "name", nullable = false, unique = true, length = 100)
 	protected String name;
 
-	// TODO SG05 - Add the missing annotations.
+	@Basic(optional = false)
+	@Column(name = "description", nullable = false, length = 100)
 	protected String description;
 
-	// TODO SG06 - Add the missing annotations.
+	// Same column as the discriminator, so read-only here
+	@Column(name = "chronic_care", nullable = false, insertable = false, updatable = false)
 	protected boolean isChronicCare;
 
-	// TODO SG07 - Add the M:N annotation.  What should be the cascade and fetch types?
-	// TODO SG08 - Add other missing annotations.
+	@ManyToMany(mappedBy = "supportGroups", cascade = CascadeType.MERGE, fetch = FetchType.LAZY)
 	protected Set<Patient> patients = new HashSet<Patient>();
 	
-	// TODO SG09 - Add the missing annotations.
+	@Transient
 	protected boolean editable = false;
+
+	// Only used on the client side (JSF): holds the member count read back from the JSON
+	@Transient
+	protected int memberCount;
 
 	public SupportGroup() {
 		super();
@@ -98,12 +115,27 @@ public class SupportGroup implements Serializable {
 		this.isChronicCare = isChronicCare;
 	}
 
+	// JSON only shows how many patients are members ("memberCount"), not the patients themselves
+	@JsonProperty("memberCount")
+	@JsonSerialize(using = PatientMemberCountSerializer.class)
 	public Set<Patient> getPatients() {
 		return patients;
 	}
 
+	@JsonIgnore
 	public void setPatients(Set<Patient> patients) {
 		this.patients = patients;
+	}
+
+	// Client side only (JSF reads the count back from the JSON); on the server use getPatients().size()
+	@JsonIgnore
+	public int getMemberCount() {
+		return memberCount;
+	}
+
+	@JsonProperty("memberCount")
+	public void setMemberCount(int memberCount) {
+		this.memberCount = memberCount;
 	}
 
 	public boolean isEditable() {

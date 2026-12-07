@@ -61,6 +61,11 @@ public interface MyConstants {
     public static final String SUPPORT_GROUP_MEMBERSHIP_PATH =
         "/{" + SUPPORT_GROUP_ID_ELEMENT + "}/patient/{" + PATIENT_ID_ELEMENT + "}";
 
+    // Doctor and Procedure resource constants (Part B)
+    public static final String DOCTOR_RESOURCE_NAME = "doctor";
+    public static final String PROCEDURE_RESOURCE_NAME = "procedure";
+    public static final String DOCTOR_CREDENTIAL_PATH = SLASH + CREDENTIAL_RESOURCE_NAME;
+
     
     
     public static final String ACCESS_REQUIRES_AUTHENTICATION =

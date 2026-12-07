@@ -30,30 +30,36 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 /**
  * The persistent class for the procedure database table.
  */
-//TODO PR01 - Add the missing annotations.
-//TODO PR02 - Do we need a mapped super class?  If so, which one?
-public class Procedure implements Serializable {
+@Entity(name = "Procedure")
+@Table(name = "medical_procedure")
+@AttributeOverride(name = "id", column = @Column(name = "procedure_id"))
+@NamedQuery(name = Procedure.ALL_PROCEDURES_QUERY, query = "SELECT DISTINCT p FROM Procedure p LEFT JOIN FETCH p.appointments")
+// Yes - PojoBase (id, version, created, updated)
+public class Procedure extends PojoBase implements Serializable {
 	private static final long serialVersionUID = 1L;
 	
 	public static final String ALL_PROCEDURES_QUERY = "Procedure.findAll";
 
-	// TODO PR03 - Add missing annotations.
+	@Basic(optional = false)
+	@Column(name = "procedure_code", nullable = false, length = 7)
 	protected String procedureCode;
 
-	// TODO PR04 - Add missing annotations.
+	@Basic(optional = false)
+	@Column(name = "procedure_title", nullable = false, length = 100)
 	protected String procedureTitle;
 
-	// TODO PR05 - Add missing annotations.
+	@Basic(optional = false)
+	@Column(name = "duration_minutes", nullable = false)
 	protected Integer durationMinutes;
 
-	// TODO PR06 - Add missing annotations.
+	@Basic(optional = false)
+	@Column(name = "telehealth", nullable = false)
 	protected Short teleHealth;
 	
-	// TODO PR07 - Add annotations for 1:M relation.  What should be the cascade and fetch types?
-	// TODO PR08 - Add other missing annotations.
+	@OneToMany(cascade = CascadeType.MERGE, fetch = FetchType.LAZY, mappedBy = "procedure")
 	protected Set<Appointment> appointments = new HashSet<>();
 	
-	// TODO PR09 - Add missing annotations.
+	@Transient
 	protected boolean editable = false;
 
 	public Procedure() {
@@ -92,6 +98,8 @@ public class Procedure implements Serializable {
 		this.teleHealth = teleHealth;
 	}
 
+	// Simplify JSON body, skip appointments (same as Patient.getAppointments)
+	@JsonIgnore
 	public Set<Appointment> getAppointments() {
 		return appointments;
 	}

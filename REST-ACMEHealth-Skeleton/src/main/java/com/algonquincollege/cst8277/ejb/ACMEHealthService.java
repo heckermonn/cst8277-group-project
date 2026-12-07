@@ -74,6 +74,7 @@ public class ACMEHealthService implements Serializable {
     private static final String READ_ALL_QUARTERS = "SELECT name FROM quarter";
     private static final String READ_ALL_APPOINTMENT_STATUSES = "SELECT status FROM appointment_status";
     private static final String UPDATE_SUPPORT_GROUP_CHRONIC_CARE = "UPDATE support_group SET chronic_care = ? WHERE group_id = ?";
+    private static final String READ_ALL_CREDENTIALS = "SELECT name FROM credential";
     
     @PersistenceContext(name = PU_NAME)
     protected EntityManager em;
@@ -180,7 +181,143 @@ public class ACMEHealthService implements Serializable {
 		return insurancePlans;
     }
 
-	//TODO ACMEHS04 - Add the rest of your CRUD methods here.
+    // ---------------------------------------------------------------------------------------------
+    // Doctor and Procedure (Part B)
+    // ---------------------------------------------------------------------------------------------
+
+	@SuppressWarnings("unchecked")
+	public List<String> getAllCredentials() {
+		List<String> credentials = new ArrayList<>();
+		try {
+			credentials = (List<String>) em.createNativeQuery(READ_ALL_CREDENTIALS).getResultList();
+		}
+		catch (Exception e) {
+		}
+		return credentials;
+	}
+
+	// ----- Doctor -----
+
+	public List<Doctor> getAllDoctors() {
+		return em.createNamedQuery(Doctor.ALL_DOCTORS_QUERY, Doctor.class).getResultList();
+	}
+
+	public Doctor getDoctorById(int id) {
+		return em.find(Doctor.class, id);
+	}
+
+	@Transactional
+	public Doctor persistDoctor(Doctor newDoctor) {
+		em.persist(newDoctor);
+		return newDoctor;
+	}
+
+	/**
+	 * To update a doctor
+	 * 
+	 * @param id - id of entity to update
+	 * @param doctorWithUpdates - entity with updated information
+	 * @return the updated doctor, or null if it does not exist
+	 */
+	@Transactional
+	public Doctor updateDoctorById(int id, Doctor doctorWithUpdates) {
+		Doctor doctor = getDoctorById(id);
+		if (doctor == null) {
+			return null;
+		}
+		doctor.setFirstName(doctorWithUpdates.getFirstName());
+		doctor.setLastName(doctorWithUpdates.getLastName());
+		doctor.setCredential(doctorWithUpdates.getCredential());
+		em.flush();
+		return doctor;
+	}
+
+	/**
+	 * To delete a doctor by id
+	 * 
+	 * @param id - doctor id to delete
+	 * @return the deleted doctor, or null if it does not exist
+	 */
+	@Transactional
+	public Doctor deleteDoctorById(int id) {
+		Doctor doctor = getDoctorById(id);
+		if (doctor == null) {
+			return null;
+		}
+		em.refresh(doctor);
+		// appointment.doctor_id is a nullable FK: keep the appointments, but unlink them from this doctor first
+		for (Appointment appointment : new ArrayList<>(doctor.getAppointments())) {
+			appointment.setDoctor(null);
+		}
+		doctor.getAppointments().clear();
+		em.flush();
+		em.remove(doctor);
+		return doctor;
+	}
+
+	// ----- Procedure -----
+
+	public List<Procedure> getAllProcedures() {
+		return em.createNamedQuery(Procedure.ALL_PROCEDURES_QUERY, Procedure.class).getResultList();
+	}
+
+	public Procedure getProcedureById(int id) {
+		return em.find(Procedure.class, id);
+	}
+
+	@Transactional
+	public Procedure persistProcedure(Procedure newProcedure) {
+		em.persist(newProcedure);
+		return newProcedure;
+	}
+
+	/**
+	 * To update a procedure
+	 * 
+	 * @param id - id of entity to update
+	 * @param procedureWithUpdates - entity with updated information
+	 * @return the updated procedure, or null if it does not exist
+	 */
+	@Transactional
+	public Procedure updateProcedureById(int id, Procedure procedureWithUpdates) {
+		Procedure procedure = getProcedureById(id);
+		if (procedure == null) {
+			return null;
+		}
+		procedure.setProcedureCode(procedureWithUpdates.getProcedureCode());
+		procedure.setProcedureTitle(procedureWithUpdates.getProcedureTitle());
+		procedure.setDurationMinutes(procedureWithUpdates.getDurationMinutes());
+		procedure.setTeleHealth(procedureWithUpdates.getTeleHealth());
+		em.flush();
+		return procedure;
+	}
+
+	/**
+	 * To delete a procedure by id
+	 * 
+	 * @param id - procedure id to delete
+	 * @return the deleted procedure, or null if it does not exist
+	 */
+	@Transactional
+	public Procedure deleteProcedureById(int id) {
+		Procedure procedure = getProcedureById(id);
+		if (procedure == null) {
+			return null;
+		}
+		em.refresh(procedure);
+		// procedure_id is part of the appointment's key, so the appointments for this procedure must be removed first
+		for (Appointment appointment : new ArrayList<>(procedure.getAppointments())) {
+			appointment.getPatient().getAppointments().remove(appointment);
+			if (appointment.getDoctor() != null) {
+				appointment.getDoctor().getAppointments().remove(appointment);
+			}
+			em.remove(appointment);
+		}
+		procedure.getAppointments().clear();
+		em.flush();
+		em.remove(procedure);
+		return procedure;
+	}
 
     // ---------------------------------------------------------------------------------------------
     // Appointment
@@ -431,7 +568,5 @@ public class ACMEHealthService implements Serializable {
         }
         return group;
     }
-	
-	
 	
 }

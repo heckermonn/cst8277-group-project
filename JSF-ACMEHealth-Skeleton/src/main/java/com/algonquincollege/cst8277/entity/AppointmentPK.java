@@ -19,7 +19,7 @@ import jakarta.persistence.Embeddable;
 /**
  * The primary key class for the appointment database table.
  */
-//TODO APK01 - What annotation is used to define an object which can be embedded in other entities?
+@Embeddable
 //Hint - @Access is used to establish where the annotation for JPA will be placed, field or properties. 
 @Access(AccessType.FIELD)
 public class AppointmentPK implements Serializable {

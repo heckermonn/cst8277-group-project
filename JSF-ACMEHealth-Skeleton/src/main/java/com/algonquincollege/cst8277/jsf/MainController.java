@@ -37,7 +37,11 @@ public class MainController implements Serializable, MyConstants {
     @Inject
     protected PatientController patientController;
 
-    //TODO Add your own controllers here
+    @Inject
+    protected DoctorController doctorController;
+
+    @Inject
+    protected ProcedureController procedureController;
     
     protected String optionChosen = "None";
     protected List<String> options = Stream.of(NONE, PATIENT_MANAGEMENT, MEDICAL_PROCEDURE_MANAGEMENT, DOCTOR_MANAGEMENT, SUPPORT_GROUP_MANAGEMENT, SET_UP_APPOINTMENT, ASSIGN_DOCTOR, SET_APPOINTMENT_STATUS, JOIN_SUPPORT_GROUP).collect(Collectors.toList());
@@ -66,7 +70,10 @@ public class MainController implements Serializable, MyConstants {
     	switch (optionChosen) {
     		case PATIENT_MANAGEMENT: patientController.loadPatients();
     		break;
-    		//TODO Add your own cases here
+    		case DOCTOR_MANAGEMENT: doctorController.loadDoctors();
+    		break;
+    		case MEDICAL_PROCEDURE_MANAGEMENT: procedureController.loadProcedures();
+    		break;
     	}
     }
     
