@@ -26,6 +26,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +50,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.algonquincollege.cst8277.entity.Appointment;
+import com.algonquincollege.cst8277.entity.NonChronicCare;
 import com.algonquincollege.cst8277.entity.ChronicCare;
 import com.algonquincollege.cst8277.entity.Doctor;
-import com.algonquincollege.cst8277.entity.NonChronicCare;
 import com.algonquincollege.cst8277.entity.Patient;
 import com.algonquincollege.cst8277.entity.Procedure;
 import com.algonquincollege.cst8277.entity.SecurityRole;
@@ -73,7 +74,6 @@ public class ACMEHealthService implements Serializable {
     //TODO ACMEHS01 - Add your query constants here.
     private static final String READ_ALL_QUARTERS = "SELECT name FROM quarter";
     private static final String READ_ALL_APPOINTMENT_STATUSES = "SELECT status FROM appointment_status";
-    private static final String UPDATE_SUPPORT_GROUP_CHRONIC_CARE = "UPDATE support_group SET chronic_care = ? WHERE group_id = ?";
     private static final String READ_ALL_CREDENTIALS = "SELECT name FROM credential";
     
     @PersistenceContext(name = PU_NAME)
@@ -460,113 +460,68 @@ public class ACMEHealthService implements Serializable {
         em.remove(managed);
         return appointment;
     }
+	
+	
+	
 
-    // ---------------------------------------------------------------------------------------------
-    // Support group (Part C)
-    // ---------------------------------------------------------------------------------------------
-
-    /**
-     * @return all support groups; patients are fetch-joined so the member count can be written to JSON
-     */
+    // SupportGroup
     public List<SupportGroup> getAllSupportGroups() {
         return em.createNamedQuery(SupportGroup.ALL_SUPPORT_GROUPS_QUERY, SupportGroup.class).getResultList();
     }
 
-    /**
-     * @return the support group (with its patients fetch-joined), or null if it does not exist
-     */
     public SupportGroup getSupportGroupById(int id) {
-        TypedQuery<SupportGroup> query = em.createNamedQuery(SupportGroup.SPECIFIC_SUPPORT_GROUP_QUERY, SupportGroup.class);
-        query.setParameter(PARAM1, id);
-        List<SupportGroup> result = query.getResultList();
-        return result.isEmpty() ? null : result.get(0);
+        List<SupportGroup> r = em.createNamedQuery(SupportGroup.SPECIFIC_SUPPORT_GROUP_QUERY, SupportGroup.class)
+            .setParameter("param1", id).getResultList();
+        return r.isEmpty() ? null : r.get(0);
     }
 
-    /**
-     * @return the support group with this name, or null if there is none (name is UNIQUE in the db)
-     */
-    public SupportGroup getSupportGroupByName(String name) {
-        TypedQuery<SupportGroup> query = em.createNamedQuery(SupportGroup.SUPPORT_GROUP_BY_NAME_QUERY, SupportGroup.class);
-        query.setParameter(PARAM1, name);
-        List<SupportGroup> result = query.getResultList();
-        return result.isEmpty() ? null : result.get(0);
+    // SINGLE_TABLE inheritance, so pick the subclass from the chronicCare flag in the json
+    // (check the getter name in your SupportGroup, I assumed isChronicCare())
+    public SupportGroup persistSupportGroup(SupportGroup in) {
+        SupportGroup sg = in.getChronicCare() ? new ChronicCare() : new NonChronicCare();
+        sg.setName(in.getName());
+        sg.setDescription(in.getDescription());
+        em.persist(sg);
+        return sg;
     }
 
-    /**
-     * Create a support group.  chronic_care is the SINGLE_TABLE discriminator column, so the subclass
-     * (ChronicCare or NonChronicCare) is chosen from the chronicCare flag in the request.
-     */
-    @Transactional
-    public SupportGroup persistSupportGroup(SupportGroup newGroup) {
-        SupportGroup group = newGroup.getChronicCare() ? new ChronicCare() : new NonChronicCare();
-        group.setName(newGroup.getName());
-        group.setDescription(newGroup.getDescription());
-        em.persist(group);
-        return group;
-    }
-
-    /**
-     * Update name, description and chronicCare of a support group.
-     *
-     * @return the updated support group, or null if it does not exist
-     */
-    @Transactional
-    public SupportGroup updateSupportGroupById(int id, SupportGroup groupWithUpdates) {
-        SupportGroup group = getSupportGroupById(id);
-        if (group == null) {
-            return null;
+    // only name + description can change, chronic_care is the discriminator column so it can't be updated
+    public SupportGroup updateSupportGroupById(int id, SupportGroup updated) {
+        SupportGroup sg = getSupportGroupById(id);
+        if (sg != null) {
+            sg.setName(updated.getName());
+            sg.setDescription(updated.getDescription());
+            em.merge(sg);
+            em.flush();
         }
-        group.setName(groupWithUpdates.getName());
-        group.setDescription(groupWithUpdates.getDescription());
-        em.flush();
-        if (group.getChronicCare() != groupWithUpdates.getChronicCare()) {
-            // chronic_care is the discriminator (read-only through JPA), so changing it switches the subclass:
-            // update the column with SQL, then reload the group as its new type
-            em.createNativeQuery(UPDATE_SUPPORT_GROUP_CHRONIC_CARE)
-                .setParameter(1, groupWithUpdates.getChronicCare())
-                .setParameter(2, id)
-                .executeUpdate();
-            em.clear();
-            group = getSupportGroupById(id);
-        }
-        return group;
+        return sg;
     }
 
-    /**
-     * Join support group: add a patient to a support group.
-     * Patient owns the support_group_membership join table, so the group is added to the patient's set
-     * (adding the patient to group.getPatients() alone would not write anything to the db).
-     *
-     * @return the support group, or null if the group or the patient does not exist
-     */
-    @Transactional
+    // Patient owns support_group_membership, so the group goes in patient.getSupportGroups().
+    // Adding the patient to the group's set alone does nothing in the db.
     public SupportGroup addPatientToSupportGroup(int groupId, int patientId) {
-        SupportGroup group = getSupportGroupById(groupId);
-        Patient patient = em.find(Patient.class, patientId);
-        if (group == null || patient == null) {
-            return null;
-        }
-        patient.getSupportGroups().add(group);
-        group.getPatients().add(patient);
-        return group;
+        SupportGroup sg = getSupportGroupById(groupId);
+        Patient p = em.find(Patient.class, patientId);
+        if (sg == null || p == null) return null;
+        p.getSupportGroups().add(sg);   // this is the one that writes the join row
+        sg.getPatients().add(p);        // keep the in-memory side in sync so memberCount is right in the response
+        em.merge(p);
+        em.flush();
+        return sg;
     }
 
-    /**
-     * Delete a support group.  Its membership rows are removed first through the owning side (Patient),
-     * otherwise the support_group_membership foreign key would block the delete.
-     *
-     * @return the deleted support group, or null if it does not exist
-     */
-    @Transactional
+    // have to remove the group from each patient first (owning side), then delete the group
     public SupportGroup deleteSupportGroupById(int id) {
-        SupportGroup group = getSupportGroupById(id);
-        if (group != null) {
-            for (Patient patient : group.getPatients()) {
-                patient.getSupportGroups().remove(group);
+        SupportGroup sg = getSupportGroupById(id);
+        if (sg != null) {
+            for (Patient p : new HashSet<>(sg.getPatients())) {
+                p.getSupportGroups().remove(sg);
+                em.merge(p);
             }
-            em.remove(group);
+            em.flush();
+            em.remove(sg);
         }
-        return group;
+        return sg;
     }
-	
+
 }

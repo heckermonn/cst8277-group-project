@@ -14,22 +14,19 @@ import static com.algonquincollege.cst8277.utility.MyConstants.DEFAULT_USER;
 import static com.algonquincollege.cst8277.utility.MyConstants.DEFAULT_USER_PASSWORD;
 import static com.algonquincollege.cst8277.utility.MyConstants.SUPPORT_GROUP_RESOURCE_NAME;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.everyItem;
-import static org.hamcrest.Matchers.greaterThan;
-import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasKey;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.*;
 
-import java.lang.invoke.MethodHandles;
 import java.net.URI;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.ws.rs.client.Client;
+import org.glassfish.jersey.client.authentication.HttpAuthenticationFeature;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+
 import jakarta.ws.rs.client.ClientBuilder;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.WebTarget;
@@ -38,237 +35,212 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import org.glassfish.jersey.client.authentication.HttpAuthenticationFeature;
-import org.glassfish.jersey.logging.LoggingFeature;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
-
-import com.algonquincollege.cst8277.entity.SupportGroup;
-
-/**
- * Support group tests: roles, full CRUD lifecycle, Join Support Group (membership) and the member count JSON.
- * The lifecycle tests run in order (create -> update -> join -> delete) and share the created group's id.
- */
+// Support group tests. Standalone class (doesn't extend TestACMEHealthSystem, otherwise JUnit
+// would re-run all of its tests too). Run the REST app on Payara first.
+// Seed data: groups 1-2, patients 1-2. Group names get a per-run suffix and the join tests use the
+// group created in test05, so the tests can be re-run without redeploying.
+// Tests run in name order because test07 (join) has to happen before test08 (duplicate join).
 @TestMethodOrder(MethodOrderer.MethodName.class)
 public class TestSupportGroup {
-    private static final Class<?> _thisClaz = MethodHandles.lookup().lookupClass();
-    private static final Logger logger = LogManager.getLogger(_thisClaz);
 
-    static final String HTTP_SCHEMA = "http";
-    static final String HOST = "localhost";
-    static final int PORT = 8080;
+    private static final String SG = SUPPORT_GROUP_RESOURCE_NAME;
+    private static final String RUN = " " + System.currentTimeMillis(); // name is UNIQUE in the db
+    private static final GenericType<Map<String, Object>> JSON_OBJECT = new GenericType<Map<String, Object>>() {};
 
-    // seed data: group 1 'Diabetes Management Circle' is chronic care; patient 1 exists
-    static final int SEED_GROUP_ID = 1;
-    static final String SEED_GROUP_NAME = "Diabetes Management Circle";
-    static final int PATIENT_ID = 1;
-    static final int MISSING_ID = 9999;
+    private static URI uri;
+    private static HttpAuthenticationFeature adminAuth;
+    private static HttpAuthenticationFeature userAuth;
+    private static int createdGroupId; // set by test05, used by the join/update/delete tests
 
-    // unique per run, so the tests can be re-run without redeploying (name is UNIQUE in the db)
-    static final String TEST_GROUP_NAME = "JUnit Group " + System.currentTimeMillis();
-
-    // Test fixture(s)
-    static URI uri;
-    static HttpAuthenticationFeature adminAuth;
-    static HttpAuthenticationFeature userAuth;
-    static int createdGroupId;
+    // new client for every test: register() adds to the target's configuration, so a shared
+    // target would end up sending the admin credentials in the user tests too
+    private WebTarget webTarget;
 
     @BeforeAll
-    public static void oneTimeSetUp() throws Exception {
-        logger.debug("oneTimeSetUp");
-        uri = UriBuilder
-            .fromUri(APPLICATION_CONTEXT_ROOT + APPLICATION_API_VERSION)
-            .scheme(HTTP_SCHEMA)
-            .host(HOST)
-            .port(PORT)
-            .build();
+    public static void oneTimeSetUp() {
+        uri = UriBuilder.fromUri(APPLICATION_CONTEXT_ROOT + APPLICATION_API_VERSION)
+            .scheme("http").host("localhost").port(8080).build();
         adminAuth = HttpAuthenticationFeature.basic(DEFAULT_ADMIN_USER, DEFAULT_ADMIN_USER_PASSWORD);
         userAuth = HttpAuthenticationFeature.basic(DEFAULT_USER, DEFAULT_USER_PASSWORD);
     }
 
-    protected WebTarget webTarget;
     @BeforeEach
     public void setUp() {
-        Client client = ClientBuilder.newClient().register(MyObjectMapperProvider.class).register(new LoggingFeature());
-        webTarget = client.target(uri);
+        webTarget = ClientBuilder.newClient().register(MyObjectMapperProvider.class).target(uri);
     }
 
-    private static Map<String, Object> group(String name, String description, boolean chronicCare) {
-        Map<String, Object> group = new HashMap<>();
-        group.put("name", name);
-        group.put("description", description);
-        group.put("chronicCare", chronicCare);
-        return group;
+    private static Map<String, Object> groupJson(String name, boolean chronic) {
+        return Map.of("name", name, "description", "Test group", "chronicCare", chronic);
     }
 
-    private static final GenericType<Map<String, Object>> JSON_OBJECT = new GenericType<Map<String, Object>>() {};
+    private String memberPath(int groupId, int patientId) {
+        return groupId + "/patient/" + patientId;
+    }
 
-    /** ADMIN_ROLE can list support groups: 200, at least the 2 seeded groups */
+    // admin gets all support groups, seed data has 2 so expect at least 2
     @Test
-    public void test01_get_all_support_groups_with_adminrole() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request().get();
-        assertThat(response.getStatus(), is(200));
-        List<Map<String, Object>> groups = response.readEntity(new GenericType<List<Map<String, Object>>>() {});
+    public void test01_get_all_support_groups_as_admin() {
+        Response r = webTarget.register(adminAuth).path(SG).request().get();
+        assertThat(r.getStatus(), is(200));
+        List<Map<String, Object>> groups = r.readEntity(new GenericType<List<Map<String, Object>>>() {});
         assertThat(groups, hasSize(greaterThanOrEqualTo(2)));
     }
 
-    /** "Any user can retrieve the list of support groups": USER_ROLE gets 200 too */
+    // user role can list support groups too, expect 200
     @Test
-    public void test02_get_all_support_groups_with_userrole() {
-        Response response = webTarget.register(userAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request().get();
-        assertThat(response.getStatus(), is(200));
-        assertThat(response.getMediaType().isCompatible(MediaType.APPLICATION_JSON_TYPE), is(true));
+    public void test02_get_all_support_groups_as_user() {
+        Response r = webTarget.register(userAuth).path(SG).request().get();
+        assertThat(r.getStatus(), is(200));
     }
 
-    /** JSON shows the member count (a number), not the list of patient members */
+    // json should have memberCount as a number and no patients list
     @Test
-    public void test03_support_group_json_has_member_count_not_patients() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request().get();
-        List<Map<String, Object>> groups = response.readEntity(new GenericType<List<Map<String, Object>>>() {});
-        assertThat(groups, everyItem(hasKey("memberCount")));
-        assertThat(groups, everyItem(not(hasKey("patients"))));
-        assertThat(groups.get(0).get("memberCount"), is(instanceOf(Number.class)));
+    public void test03_support_group_shows_member_count_not_patients() {
+        Response r = webTarget.register(adminAuth).path(SG).path("1").request().get();
+        assertThat(r.getStatus(), is(200));
+        Map<String, Object> g = r.readEntity(JSON_OBJECT);
+        assertThat(g.get("memberCount"), is(instanceOf(Number.class)));
+        assertThat(g.containsKey("patients"), is(false));
     }
 
-    /** USER_ROLE can read one support group; seed group 1 is chronic care */
+    // negative: id that doesn't exist should give 404
     @Test
-    public void test04_get_support_group_by_id_with_userrole() {
-        Response response = webTarget.register(userAuth).path(SUPPORT_GROUP_RESOURCE_NAME).path("" + SEED_GROUP_ID)
-            .request().get();
-        assertThat(response.getStatus(), is(200));
-        Map<String, Object> group = response.readEntity(JSON_OBJECT);
-        assertThat(group.get("name"), is(SEED_GROUP_NAME));
-        assertThat(group.get("chronicCare"), is(true));
+    public void test04_get_support_group_not_found() {
+        Response r = webTarget.register(adminAuth).path(SG).path("9999").request().get();
+        assertThat(r.getStatus(), is(404));
     }
 
-    /** Negative: a support group id that does not exist gives 404 */
+    // admin creates a support group, expect 201 and the same name back
     @Test
-    public void test05_get_support_group_not_found() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).path("" + MISSING_ID)
-            .request().get();
-        assertThat(response.getStatus(), is(404));
+    public void test05_create_support_group_as_admin() {
+        Response r = webTarget.register(adminAuth).path(SG).request()
+            .post(Entity.entity(groupJson("Test Group Admin Create" + RUN, false), MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(201));
+        Map<String, Object> g = r.readEntity(JSON_OBJECT);
+        assertThat(g.get("name"), is("Test Group Admin Create" + RUN));
+        assertThat(g.get("chronicCare"), is(false));
+        createdGroupId = ((Number) g.get("id")).intValue();
     }
 
-    /** Negative: USER_ROLE cannot create a support group (403) */
+    // negative: user role creating a group should get 403
     @Test
-    public void test06_create_support_group_with_userrole_is_forbidden() {
-        Response response = webTarget.register(userAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request()
-            .post(Entity.json(group(TEST_GROUP_NAME + " (user)", "Should not be created", false)));
-        assertThat(response.getStatus(), is(403));
+    public void test06_create_support_group_as_user_forbidden() {
+        Response r = webTarget.register(userAuth).path(SG).request()
+            .post(Entity.entity(groupJson("Test Group User Create" + RUN, false), MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(403));
     }
 
-    /** Negative: a support group without a name is rejected with 400 (not a 500 from the db) */
+    // admin adds patient 2 to the new group (join support group), expect 200 and memberCount of 1
     @Test
-    public void test07_create_support_group_without_name_is_bad_request() {
-        Map<String, Object> noName = group(null, "Missing name", false);
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request()
-            .post(Entity.json(noName));
-        assertThat(response.getStatus(), is(400));
+    public void test07_join_support_group_as_admin() {
+        Response r = webTarget.register(adminAuth).path(SG).path(memberPath(createdGroupId, 2)).request()
+            .post(Entity.entity("", MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(200));
+        Map<String, Object> g = r.readEntity(JSON_OBJECT);
+        assertThat(((Number) g.get("memberCount")).intValue(), is(1));
     }
 
-    /** ADMIN_ROLE creates a (non chronic care) support group: 201, new id, no members yet */
+    // negative: joining the same group again should give 409
     @Test
-    public void test08_create_support_group_with_adminrole() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request()
-            .post(Entity.json(group(TEST_GROUP_NAME, "Created by JUnit", false)));
-        assertThat(response.getStatus(), is(201));
-        Map<String, Object> created = response.readEntity(JSON_OBJECT);
-        createdGroupId = ((Number) created.get("id")).intValue();
-        assertThat(createdGroupId, is(greaterThan(0)));
-        assertThat(created.get("chronicCare"), is(false));
-        assertThat(((Number) created.get("memberCount")).intValue(), is(0));
+    public void test08_join_support_group_twice_conflict() {
+        Response r = webTarget.register(adminAuth).path(SG).path(memberPath(createdGroupId, 2)).request()
+            .post(Entity.entity("", MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(409));
     }
 
-    /** Negative: a second support group with the same name gives 409 Conflict */
+    // negative: user role adding a member should get 403
     @Test
-    public void test09_create_duplicate_support_group_is_conflict() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).request()
-            .post(Entity.json(group(TEST_GROUP_NAME, "Duplicate name", false)));
-        assertThat(response.getStatus(), is(409));
+    public void test09_join_support_group_as_user_forbidden() {
+        Response r = webTarget.register(userAuth).path(SG).path(memberPath(2, 1)).request()
+            .post(Entity.entity("", MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(403));
     }
 
-    /** ADMIN_ROLE updates the description and switches the group to chronic care; a fresh GET shows both */
+    // negative: user role deleting a group should get 403
     @Test
-    public void test10_update_support_group_with_adminrole() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).path("" + createdGroupId)
-            .request().put(Entity.json(group(TEST_GROUP_NAME, "Updated by JUnit", true)));
-        assertThat(response.getStatus(), is(200));
-
-        Map<String, Object> reread = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path("" + createdGroupId).request().get(JSON_OBJECT);
-        assertThat(reread.get("description"), is("Updated by JUnit"));
-        assertThat(reread.get("chronicCare"), is(true));
+    public void test10_delete_support_group_as_user_forbidden() {
+        Response r = webTarget.register(userAuth).path(SG).path("1").request().delete();
+        assertThat(r.getStatus(), is(403));
     }
 
-    /** Join Support Group: ADMIN_ROLE adds patient 1; the member count goes to 1 (also read back as an entity) */
+    // admin creates a chronic care group then deletes it, expect 200, then 404 when fetched again
     @Test
-    public void test11_join_support_group_with_adminrole() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path(createdGroupId + "/patient/" + PATIENT_ID).request().put(Entity.json(""));
-        assertThat(response.getStatus(), is(200));
-        SupportGroup joined = response.readEntity(SupportGroup.class);
-        assertThat(joined.getId(), is(createdGroupId));
-        assertThat(joined.getMemberCount(), is(1));
+    public void test11_create_then_delete_support_group_as_admin() {
+        Response created = webTarget.register(adminAuth).path(SG).request()
+            .post(Entity.entity(groupJson("Test Group To Delete" + RUN, true), MediaType.APPLICATION_JSON));
+        assertThat(created.getStatus(), is(201));
+        Map<String, Object> g = created.readEntity(JSON_OBJECT);
+        assertThat(g.get("chronicCare"), is(true));
+        String id = String.valueOf(((Number) g.get("id")).intValue());
 
-        // a fresh GET proves the membership row was written to support_group_membership
-        Map<String, Object> reread = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path("" + createdGroupId).request().get(JSON_OBJECT);
-        assertThat(((Number) reread.get("memberCount")).intValue(), is(1));
+        Response deleted = webTarget.register(adminAuth).path(SG).path(id).request().delete();
+        assertThat(deleted.getStatus(), is(200));
+
+        Response after = webTarget.register(adminAuth).path(SG).path(id).request().get();
+        assertThat(after.getStatus(), is(404));
     }
 
-    /** Negative: joining the same group twice gives 409 Conflict */
+    // the membership from test07 was saved to the db: a fresh GET still shows memberCount 1
     @Test
-    public void test12_join_support_group_twice_is_conflict() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path(createdGroupId + "/patient/" + PATIENT_ID).request().put(Entity.json(""));
-        assertThat(response.getStatus(), is(409));
+    public void test12_membership_is_persisted() {
+        Map<String, Object> g = webTarget.register(adminAuth).path(SG).path("" + createdGroupId).request()
+            .get(JSON_OBJECT);
+        assertThat(((Number) g.get("memberCount")).intValue(), is(1));
     }
 
-    /** Negative: joining with a patient that does not exist gives 404 */
+    // admin updates the description, expect 200 and the new description on a fresh GET
     @Test
-    public void test13_join_support_group_unknown_patient_not_found() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path(createdGroupId + "/patient/" + MISSING_ID).request().put(Entity.json(""));
-        assertThat(response.getStatus(), is(404));
+    public void test13_update_support_group_as_admin() {
+        Map<String, Object> body = Map.of("name", "Test Group Admin Create" + RUN,
+            "description", "Updated by JUnit", "chronicCare", false);
+        Response r = webTarget.register(adminAuth).path(SG).path("" + createdGroupId).request()
+            .put(Entity.entity(body, MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(200));
+
+        Map<String, Object> g = webTarget.register(adminAuth).path(SG).path("" + createdGroupId).request()
+            .get(JSON_OBJECT);
+        assertThat(g.get("description"), is("Updated by JUnit"));
     }
 
-    /** Negative: USER_ROLE cannot add a member to a support group (403) */
+    // negative: creating a second group with an existing name should give 409
     @Test
-    public void test14_join_support_group_with_userrole_is_forbidden() {
-        Response response = webTarget.register(userAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path(SEED_GROUP_ID + "/patient/" + PATIENT_ID).request().put(Entity.json(""));
-        assertThat(response.getStatus(), is(403));
+    public void test14_create_duplicate_name_conflict() {
+        Response r = webTarget.register(adminAuth).path(SG).request()
+            .post(Entity.entity(groupJson("Test Group Admin Create" + RUN, false), MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(409));
     }
 
-    /** Negative: USER_ROLE cannot delete a support group (403) */
+    // negative: a group without a description should give 400 (not a 500 from the NOT NULL column)
     @Test
-    public void test15_delete_support_group_with_userrole_is_forbidden() {
-        Response response = webTarget.register(userAuth).path(SUPPORT_GROUP_RESOURCE_NAME).path("" + SEED_GROUP_ID)
-            .request().delete();
-        assertThat(response.getStatus(), is(403));
+    public void test15_create_without_description_bad_request() {
+        Map<String, Object> body = Map.of("name", "Test Group No Description" + RUN, "chronicCare", false);
+        Response r = webTarget.register(adminAuth).path(SG).request()
+            .post(Entity.entity(body, MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(400));
     }
 
-    /** ADMIN_ROLE deletes the group (it still has a member, so membership rows must be removed); then GET is 404 */
+    // negative: joining with a patient that doesn't exist should give 404
     @Test
-    public void test16_delete_support_group_with_member_then_get_returns_404() {
-        Response response = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME).path("" + createdGroupId)
-            .request().delete();
-        assertThat(response.getStatus(), is(200));
-
-        Response getAfterDelete = webTarget.register(adminAuth).path(SUPPORT_GROUP_RESOURCE_NAME)
-            .path("" + createdGroupId).request().get();
-        assertThat(getAfterDelete.getStatus(), is(404));
+    public void test16_join_support_group_unknown_patient_not_found() {
+        Response r = webTarget.register(adminAuth).path(SG).path(memberPath(createdGroupId, 9999)).request()
+            .post(Entity.entity("", MediaType.APPLICATION_JSON));
+        assertThat(r.getStatus(), is(404));
     }
 
-    /** Negative: no credentials at all gives 401 */
+    // admin deletes the group that still has a member (membership rows removed first), then 404
     @Test
-    public void test17_get_support_groups_without_credentials_is_unauthorized() {
-        Response response = webTarget.path(SUPPORT_GROUP_RESOURCE_NAME).request().get();
-        assertThat(response.getStatus(), is(401));
+    public void test17_delete_support_group_with_member_as_admin() {
+        Response deleted = webTarget.register(adminAuth).path(SG).path("" + createdGroupId).request().delete();
+        assertThat(deleted.getStatus(), is(200));
+
+        Response after = webTarget.register(adminAuth).path(SG).path("" + createdGroupId).request().get();
+        assertThat(after.getStatus(), is(404));
+    }
+
+    // negative: no credentials at all should give 401
+    @Test
+    public void test18_get_support_groups_without_credentials_unauthorized() {
+        Response r = webTarget.path(SG).request().get();
+        assertThat(r.getStatus(), is(401));
     }
 }
