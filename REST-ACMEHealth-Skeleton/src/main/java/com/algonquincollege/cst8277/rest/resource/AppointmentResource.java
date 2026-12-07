@@ -14,6 +14,8 @@ import static com.algonquincollege.cst8277.utility.MyConstants.APPOINTMENT_RESOU
 import static com.algonquincollege.cst8277.utility.MyConstants.DOCTOR_ID_ELEMENT;
 import static com.algonquincollege.cst8277.utility.MyConstants.PATIENT_ID_ELEMENT;
 import static com.algonquincollege.cst8277.utility.MyConstants.PROCEDURE_ID_ELEMENT;
+import static com.algonquincollege.cst8277.utility.MyConstants.QUARTER_RESOURCE_PATH;
+import static com.algonquincollege.cst8277.utility.MyConstants.APPOINTMENT_STATUS_RESOURCE_PATH;
 import static com.algonquincollege.cst8277.utility.MyConstants.USER_ROLE;
 
 import java.util.List;
@@ -47,13 +49,15 @@ import com.algonquincollege.cst8277.entity.SecurityUser;
 /**
  * REST resource for appointments.  An appointment is identified by its composite key (patient, procedure):
  * <pre>
- * GET    /appointment                                             ADMIN       all appointments
+ * GET    /appointment                                             ADMIN, USER all appointments (USER: own only)
  * GET    /appointment/patient/{patientId}                         ADMIN, USER a patient's appointments (USER: own only)
  * GET    /appointment/patient/{patientId}/procedure/{procedureId} ADMIN, USER one appointment (USER: own only)
  * POST   /appointment/patient/{patientId}/procedure/{procedureId} ADMIN       set up a new appointment
  * PUT    /appointment/patient/{patientId}/procedure/{procedureId} ADMIN       update year, quarter, status
  * PUT    /appointment/patient/{p}/procedure/{q}/doctor/{doctorId} ADMIN       assign a doctor
  * DELETE /appointment/patient/{patientId}/procedure/{procedureId} ADMIN       delete an appointment
+ * GET    /appointment/quarter                                     ADMIN, USER valid quarters (for dropdowns)
+ * GET    /appointment/status                                      ADMIN, USER valid status codes (for dropdowns)
  * </pre>
  */
 @Path(APPOINTMENT_RESOURCE_NAME)
@@ -70,11 +74,20 @@ public class AppointmentResource {
     protected SecurityContext sc;
 
     @GET
-    // Only an ADMIN_ROLE user can see every appointment
-    @RolesAllowed({ADMIN_ROLE})
+    // ADMIN_ROLE sees every appointment; a USER_ROLE user can read their own appointments
+    @RolesAllowed({ADMIN_ROLE, USER_ROLE})
     public Response getAppointments() {
-        LOG.debug("retrieving all appointments ...");
-        List<Appointment> appointments = service.getAllAppointments();
+        LOG.debug("retrieving appointments ...");
+        List<Appointment> appointments = null;
+        if (sc.isCallerInRole(ADMIN_ROLE)) {
+            appointments = service.getAllAppointments();
+        } else {
+            Patient patient = getCallerPatient();
+            if (patient == null) {
+                throw new ForbiddenException("User is not linked to a patient");
+            }
+            appointments = service.getAppointmentsForPatient(patient.getId());
+        }
         return Response.ok(appointments).build();
     }
 
@@ -107,6 +120,10 @@ public class AppointmentResource {
     public Response addAppointment(@PathParam(PATIENT_ID_ELEMENT) int patientId,
         @PathParam(PROCEDURE_ID_ELEMENT) int procedureId, Appointment newAppointment) {
         LOG.debug("adding appointment for patient {} and procedure {}", patientId, procedureId);
+        String invalid = validate(newAppointment);
+        if (invalid != null) {
+            return error(Status.BAD_REQUEST, invalid);
+        }
         // Checked here, not inside the EJB: an exception thrown from the EJB is wrapped and rolls back as a 500
         if (service.getAppointment(patientId, procedureId) != null) {
             return error(Status.CONFLICT, "Patient " + patientId + " already has an appointment for procedure " + procedureId);
@@ -125,6 +142,10 @@ public class AppointmentResource {
     public Response updateAppointment(@PathParam(PATIENT_ID_ELEMENT) int patientId,
         @PathParam(PROCEDURE_ID_ELEMENT) int procedureId, Appointment appointmentWithUpdates) {
         LOG.debug("updating appointment for patient {} and procedure {}", patientId, procedureId);
+        String invalid = validate(appointmentWithUpdates);
+        if (invalid != null) {
+            return error(Status.BAD_REQUEST, invalid);
+        }
         Appointment appointment = service.updateAppointment(patientId, procedureId, appointmentWithUpdates);
         return appointment == null ? error(Status.NOT_FOUND, "Appointment not found") : Response.ok(appointment).build();
     }
@@ -151,6 +172,42 @@ public class AppointmentResource {
         return appointment == null ? error(Status.NOT_FOUND, "Appointment not found") : Response.ok(appointment).build();
     }
 
+    @GET
+    @RolesAllowed({ADMIN_ROLE, USER_ROLE})
+    @Path(QUARTER_RESOURCE_PATH)
+    public Response getQuarters() {
+        return Response.ok(service.getAllQuarters()).build();
+    }
+
+    @GET
+    @RolesAllowed({ADMIN_ROLE, USER_ROLE})
+    @Path(APPOINTMENT_STATUS_RESOURCE_PATH)
+    public Response getAppointmentStatuses() {
+        return Response.ok(service.getAllAppointmentStatuses()).build();
+    }
+
+    /**
+     * Check the request body before it reaches the database, so bad input is a 400 and not a 500.
+     *
+     * @return a message describing what is wrong, or null if the appointment is valid
+     */
+    protected String validate(Appointment appointment) {
+        if (appointment == null) {
+            return "Request body is required";
+        }
+        if (appointment.getYear() <= 0) {
+            return "year is required and must be positive";
+        }
+        if (appointment.getQuarter() == null || !service.getAllQuarters().contains(appointment.getQuarter())) {
+            return "quarter must be one of " + service.getAllQuarters();
+        }
+        String status = appointment.getAppointmentStatus();
+        if (status != null && !service.getAllAppointmentStatuses().contains(status)) {
+            return "appointmentStatus must be one of " + service.getAllAppointmentStatuses();
+        }
+        return null;
+    }
+
     private static Response error(Status status, String message) {
         return Response.status(status).entity(new HttpErrorResponse(status.getStatusCode(), message)).build();
     }
@@ -165,11 +222,20 @@ public class AppointmentResource {
         if (sc.isCallerInRole(ADMIN_ROLE)) {
             return;
         }
-        WrappingCallerPrincipal wCallerPrincipal = (WrappingCallerPrincipal) sc.getCallerPrincipal();
-        SecurityUser sUser = (SecurityUser) wCallerPrincipal.getWrapped();
-        Patient patient = sUser.getPatient();
+        Patient patient = getCallerPatient();
         if (patient == null || patient.getId() != patientId) {
             throw new ForbiddenException("User trying to access resource it does not own (wrong userid)");
         }
+    }
+
+    /**
+     * Same approach as PatientResource.getPatientById: unwrap the SecurityUser from the caller principal.
+     *
+     * @return the patient linked to the logged-in user, or null if there is none (e.g. admin)
+     */
+    protected Patient getCallerPatient() {
+        WrappingCallerPrincipal wCallerPrincipal = (WrappingCallerPrincipal) sc.getCallerPrincipal();
+        SecurityUser sUser = (SecurityUser) wCallerPrincipal.getWrapped();
+        return sUser.getPatient();
     }
 }

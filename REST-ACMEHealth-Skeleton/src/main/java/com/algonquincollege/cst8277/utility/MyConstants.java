@@ -52,6 +52,8 @@ public interface MyConstants {
     public static final String APPOINTMENT_BY_PATIENT_PATH = "/patient/{" + PATIENT_ID_ELEMENT + "}";
     public static final String APPOINTMENT_PATH = APPOINTMENT_BY_PATIENT_PATH + "/procedure/{" + PROCEDURE_ID_ELEMENT + "}";
     public static final String APPOINTMENT_DOCTOR_PATH = APPOINTMENT_PATH + "/doctor/{" + DOCTOR_ID_ELEMENT + "}";
+    public static final String QUARTER_RESOURCE_PATH = SLASH + "quarter";
+    public static final String APPOINTMENT_STATUS_RESOURCE_PATH = SLASH + "status";
 
     
     

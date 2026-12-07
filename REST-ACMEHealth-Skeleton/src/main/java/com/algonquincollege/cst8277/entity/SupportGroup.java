@@ -66,7 +66,6 @@ public class SupportGroup extends PojoBase implements Serializable {
 	protected boolean isChronicCare;
 
 	@ManyToMany(mappedBy = "supportGroups", cascade = CascadeType.MERGE, fetch = FetchType.LAZY)
-	@JsonIgnore
 	protected Set<Patient> patients = new HashSet<Patient>();
 	
 	@Transient
@@ -105,6 +104,8 @@ public class SupportGroup extends PojoBase implements Serializable {
 		this.isChronicCare = isChronicCare;
 	}
 
+	// Simplify JSON body, skip patients (same as Patient.getAppointments)
+	@JsonIgnore
 	public Set<Patient> getPatients() {
 		return patients;
 	}

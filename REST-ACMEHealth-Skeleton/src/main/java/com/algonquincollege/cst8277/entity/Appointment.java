@@ -9,7 +9,7 @@ package com.algonquincollege.cst8277.entity;
 import java.io.Serializable;
 import java.util.Objects;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import jakarta.persistence.Access;
 import jakarta.persistence.AccessType;
@@ -32,6 +32,8 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "appointment")
 @Access(AccessType.FIELD)
+// Lab 4: leave out null fields (e.g. doctor before one is assigned)
+@JsonInclude(JsonInclude.Include.NON_NULL)
 // Relations are LAZY, so JOIN FETCH them for the REST layer (see appendix on Fetch Strategy)
 @NamedQuery(name = Appointment.ALL_APPOINTMENTS_QUERY_NAME,
     query = "SELECT DISTINCT a FROM Appointment a LEFT JOIN FETCH a.patient LEFT JOIN FETCH a.procedure LEFT JOIN FETCH a.doctor")
@@ -55,19 +57,16 @@ public class Appointment extends PojoBaseCompositeKey<AppointmentPK> implements 
     // MERGE (not ALL): removing an appointment must never cascade a remove to its patient
     @ManyToOne(cascade = CascadeType.MERGE, optional = false, fetch = FetchType.LAZY)
 	@JoinColumn(name = "patient_id", referencedColumnName = "patient_id", nullable = false)
-	@JsonIgnoreProperties({"appointments", "supportGroups"})
 	protected Patient patient;
 
 	@MapsId("procedureId")
 	@ManyToOne(cascade = CascadeType.MERGE, optional = false, fetch = FetchType.LAZY)
 	@JoinColumn(name = "procedure_id", referencedColumnName = "procedure_id", nullable = false)
-	@JsonIgnoreProperties("appointments")
 	protected Procedure procedure;
 
 	// Doctor is optional: an appointment can be set up first and have a doctor assigned later
 	@ManyToOne(cascade = CascadeType.MERGE, optional = true, fetch = FetchType.LAZY)
 	@JoinColumn(name = "doctor_id", referencedColumnName = "doctor_id", nullable = true)
-	@JsonIgnoreProperties("appointments")
 	protected Doctor doctor;
 
 	@Basic(optional = false)

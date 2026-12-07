@@ -69,6 +69,8 @@ public class ACMEHealthService implements Serializable {
     
     private static final String READ_ALL_INSURANCE_PLANS = "SELECT name FROM insurance_plan";
     //TODO ACMEHS01 - Add your query constants here.
+    private static final String READ_ALL_QUARTERS = "SELECT name FROM quarter";
+    private static final String READ_ALL_APPOINTMENT_STATUSES = "SELECT status FROM appointment_status";
     
     @PersistenceContext(name = PU_NAME)
     protected EntityManager em;
@@ -180,6 +182,22 @@ public class ACMEHealthService implements Serializable {
     // ---------------------------------------------------------------------------------------------
     // Appointment
     // ---------------------------------------------------------------------------------------------
+
+    /**
+     * @return valid quarter names from the quarter lookup table (Q1..Q4)
+     */
+    @SuppressWarnings("unchecked")
+    public List<String> getAllQuarters() {
+        return (List<String>) em.createNativeQuery(READ_ALL_QUARTERS).getResultList();
+    }
+
+    /**
+     * @return valid status codes from the appointment_status lookup table (SCH, CMP, ...)
+     */
+    @SuppressWarnings("unchecked")
+    public List<String> getAllAppointmentStatuses() {
+        return (List<String>) em.createNativeQuery(READ_ALL_APPOINTMENT_STATUSES).getResultList();
+    }
 
     public List<Appointment> getAllAppointments() {
         return em.createNamedQuery(Appointment.ALL_APPOINTMENTS_QUERY_NAME, Appointment.class).getResultList();

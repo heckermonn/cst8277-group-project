@@ -57,7 +57,6 @@ public class Procedure extends PojoBase implements Serializable {
 	protected Short teleHealth;
 	
 	@OneToMany(cascade = CascadeType.MERGE, fetch = FetchType.LAZY, mappedBy = "procedure")
-	@JsonIgnore
 	protected Set<Appointment> appointments = new HashSet<>();
 	
 	@Transient
@@ -99,6 +98,8 @@ public class Procedure extends PojoBase implements Serializable {
 		this.teleHealth = teleHealth;
 	}
 
+	// Simplify JSON body, skip appointments (same as Patient.getAppointments)
+	@JsonIgnore
 	public Set<Appointment> getAppointments() {
 		return appointments;
 	}

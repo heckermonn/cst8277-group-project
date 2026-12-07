@@ -53,7 +53,6 @@ public class Doctor extends PojoBase implements Serializable {
 	protected String credential;
 
 	@OneToMany(cascade = CascadeType.MERGE, fetch = FetchType.LAZY, mappedBy = "doctor")
-	@JsonIgnore
 	protected Set<Appointment> appointments = new HashSet<>();
 	
 	@Transient
@@ -87,6 +86,8 @@ public class Doctor extends PojoBase implements Serializable {
 		this.credential = credential;
 	}
 
+	// Simplify JSON body, skip appointments (same as Patient.getAppointments)
+	@JsonIgnore
 	public Set<Appointment> getAppointments() {
 		return appointments;
 	}
