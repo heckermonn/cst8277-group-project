@@ -55,6 +55,12 @@ public interface MyConstants {
     public static final String QUARTER_RESOURCE_PATH = SLASH + "quarter";
     public static final String APPOINTMENT_STATUS_RESOURCE_PATH = SLASH + "status";
 
+    // Support group resource constants (Part C)
+    public static final String SUPPORT_GROUP_RESOURCE_NAME = "supportgroup";
+    public static final String SUPPORT_GROUP_ID_ELEMENT = "groupId";
+    public static final String SUPPORT_GROUP_MEMBERSHIP_PATH =
+        "/{" + SUPPORT_GROUP_ID_ELEMENT + "}/patient/{" + PATIENT_ID_ELEMENT + "}";
+
     
     
     public static final String ACCESS_REQUIRES_AUTHENTICATION =
