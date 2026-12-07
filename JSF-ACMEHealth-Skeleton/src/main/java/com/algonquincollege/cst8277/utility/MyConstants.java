@@ -54,7 +54,8 @@ public interface MyConstants {
     public static final String PATIENT_RESOURCE_NAME =  "patient";
     public static final String INSURANCE_PLAN_RESOURCE_PATH = SLASH + "insuranceplan";
     
-    //TODO Add your own resource constants here
+    public static final String DOCTOR_RESOURCE_NAME = "doctor";
+    public static final String PROCEDURE_RESOURCE_NAME = "procedure";
 
     
     

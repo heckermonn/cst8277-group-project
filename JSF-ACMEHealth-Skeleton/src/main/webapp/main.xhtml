@@ -358,6 +358,328 @@
 
         <!-- add your different panel groups here -->
 
+        <!-- Medical Procedure and Doctor management (Part B) -->
+        <!-- panel group for procedure management -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Medical Procedure Management')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="addProcedure">
+              <h:commandLink action="#{procedureController.toggleAdding()}">
+                <i class="fa fa-plus-square" />&#xa0;<h:outputText value="#{uiconsts['addProcedureTitle']}" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{procedureController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="procedureCode-addon"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_procedureCode" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="procedureCode-addon"
+                      validatorMessage="#{uiconsts['enter_valid_procedure_code']}" value="#{newProcedure.procedureCode}"
+                      a:placeholder="#{uiconsts['columnLabel_ProcedureCode']}">
+                      <f:validateLength minimum="1" maximum="7" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_procedureCode" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="procedureTitle-addon"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_procedureTitle" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="procedureTitle-addon"
+                      validatorMessage="#{uiconsts['enter_valid_string']}" value="#{newProcedure.procedureTitle}"
+                      a:placeholder="#{uiconsts['columnLabel_ProcedureTitle']}">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_procedureTitle" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="duration-addon"><i class="fa fa-clock fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_durationMinutes" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="duration-addon"
+                      validatorMessage="#{uiconsts['enter_valid_duration']}" value="#{newProcedure.durationMinutes}"
+                      a:placeholder="#{uiconsts['columnLabel_Duration']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_durationMinutes" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="telehealth-addon"><i class="fa fa-video fa-fw"/></span>
+                    </div>
+                    <h:selectOneMenu id="new_teleHealth" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="telehealth-addon" value="#{newProcedure.teleHealth}">
+                      <f:selectItem itemLabel="#{uiconsts['columnLabel_TeleHealth']}" itemValue="#{null}" noSelectionOption="true" />
+                      <f:selectItem itemLabel="#{uiconsts['yesLabel']}" itemValue="1" />
+                      <f:selectItem itemLabel="#{uiconsts['noLabel']}" itemValue="0" />
+                    </h:selectOneMenu>
+                  </h:panelGroup>
+                  <h:message for="new_teleHealth" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid id="actions" columns="2" cellpadding="10">
+                  <h:commandLink action="#{newProcedure.addProcedure()}" rendered="#{procedureController.adding}">
+                    <i class="fa fa-plus-square fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{procedureController.toggleAdding()}" immediate="true"
+                    rendered="#{procedureController.adding}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:form id="procedureList">
+            <h:panelGroup rendered="#{externalContext.userPrincipal ne null}" >
+              <h:dataTable value="#{procedureController.procedures}" var="procedure"
+                styleClass="table table-striped table-bordered table-hover"
+                headerClass="thead-light"
+                captionClass="text-center">
+                <h:column styleClass="width: 5%;">
+                  <f:facet name="header">#{uiconsts['columnLabel_Id']}</f:facet>
+                  <h:outputText value="#{procedure.id}" style="color:#000;" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_ProcedureCode']}</f:facet>
+                  <h:outputText value="#{procedure.procedureCode}" rendered="#{not procedure.editable}" />
+                  <h:inputText id="procedureCode_editable" size="12" validatorMessage="#{uiconsts['enter_valid_procedure_code']}"
+                    value="#{procedure.procedureCode}" rendered="#{procedure.editable}">
+                    <f:validateLength minimum="1" maximum="7" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="procedureCode_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_ProcedureTitle']}</f:facet>
+                  <h:outputText value="#{procedure.procedureTitle}" rendered="#{not procedure.editable}" />
+                  <h:inputText id="procedureTitle_editable" size="12" validatorMessage="#{uiconsts['enter_valid_string']}"
+                    value="#{procedure.procedureTitle}" rendered="#{procedure.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="procedureTitle_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_Duration']}</f:facet>
+                  <h:outputText value="#{procedure.durationMinutes}" rendered="#{not procedure.editable}" />
+                  <h:inputText id="durationMinutes_editable" size="12" validatorMessage="#{uiconsts['enter_valid_duration']}"
+                    value="#{procedure.durationMinutes}" rendered="#{procedure.editable}">
+                    <f:validateLongRange minimum="1" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="durationMinutes_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_TeleHealth']}</f:facet>
+                  <h:outputText value="#{procedure.teleHealth eq 1 ? uiconsts['yesLabel'] : uiconsts['noLabel']}" rendered="#{not procedure.editable}" />
+                  <h:selectOneMenu id="teleHealth_editable" value="#{procedure.teleHealth}" rendered="#{procedure.editable}">
+                    <f:selectItem itemLabel="#{uiconsts['yesLabel']}" itemValue="1" />
+                    <f:selectItem itemLabel="#{uiconsts['noLabel']}" itemValue="0" />
+                  </h:selectOneMenu>
+                </h:column>
+                <!-- Action column -->
+                <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                  <f:facet name="header">#{uiconsts['columnLabel_Action']}</f:facet>
+                  <h:commandLink action="#{procedureController.editProcedure(procedure)}" rendered="#{not procedure.editable}">
+                    <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{procedureController.updateProcedure(procedure)}" rendered="#{procedure.editable}">
+                    <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{procedureController.cancelUpdate(procedure)}" immediate="true"
+                    rendered="#{procedure.editable}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:panelGroup rendered="#{not procedure.editable}">
+                    <a href="#" data-toggle="modal" data-target="#removeProcedureModal#{procedure.id}"><span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" /></a>
+                    <div class="modal fade" tabindex="-1" role="dialog" id="removeProcedureModal#{procedure.id}">
+                      <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&#8855;</span></button>
+                          </div>
+                          <div class="modal-body">
+                            <p>#{uiconsts['rusprocedure']} (#{procedure.id})</p>
+                          </div>
+                          <div class="modal-footer">
+                            <div class="form-group last text-right">
+                              <button type="button" class="btn btn-outline-default" data-dismiss="modal">#{uiconsts['cancelLabel']}</button>
+                              <h:panelGroup>
+                                <button type="button" class="btn btn-outline-dark" data-dismiss="modal">#{uiconsts['deleteLabel']}
+                                  <f:ajax event="click" listener="#{procedureController.deleteProcedure(procedure.id)}" render="@form :procedureList"/>
+                                </button>
+                              </h:panelGroup>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </h:panelGroup>
+                </h:column>
+              </h:dataTable>
+              <h:panelGroup class="refreshFooter">
+                <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{procedureController.refreshProcedureForm()}" />
+              </h:panelGroup>
+            </h:panelGroup>
+          </h:form>
+          <h:messages globalOnly="true" layout="table" styleClass="alert alert-danger"/>
+        </h:panelGroup>
+
+        <!-- panel group for doctor management -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Doctor Management')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="addDoctor">
+              <h:commandLink action="#{doctorController.toggleAdding()}">
+                <i class="fa fa-user-md" />&#xa0;<h:outputText value="#{uiconsts['addDoctorTitle']}" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{doctorController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="firstName-addon"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_firstName" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="firstName-addon"
+                      validatorMessage="#{uiconsts['enter_valid_string']}" value="#{newDoctor.firstName}"
+                      a:placeholder="#{uiconsts['columnLabel_FirstName']}">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_firstName" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="lastName-addon"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_lastName" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="lastName-addon"
+                      validatorMessage="#{uiconsts['enter_valid_string']}" value="#{newDoctor.lastName}"
+                      a:placeholder="#{uiconsts['columnLabel_LastName']}">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_lastName" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="credential-addon"><i class="fa fa-id-badge fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_credential" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="credential-addon"
+                      validatorMessage="#{uiconsts['enter_valid_credential']}" value="#{newDoctor.credential}"
+                      a:placeholder="#{uiconsts['columnLabel_Credential']}">
+                      <f:validateLength maximum="45" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_credential" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid id="actions" columns="2" cellpadding="10">
+                  <h:commandLink action="#{newDoctor.addDoctor()}" rendered="#{doctorController.adding}">
+                    <i class="fa fa-user-md fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{doctorController.toggleAdding()}" immediate="true"
+                    rendered="#{doctorController.adding}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:form id="doctorList">
+            <h:panelGroup rendered="#{externalContext.userPrincipal ne null}" >
+              <h:dataTable value="#{doctorController.doctors}" var="doctor"
+                styleClass="table table-striped table-bordered table-hover"
+                headerClass="thead-light"
+                captionClass="text-center">
+                <h:column styleClass="width: 5%;">
+                  <f:facet name="header">#{uiconsts['columnLabel_Id']}</f:facet>
+                  <h:outputText value="#{doctor.id}" style="color:#000;" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_FirstName']}</f:facet>
+                  <h:outputText value="#{doctor.firstName}" rendered="#{not doctor.editable}" />
+                  <h:inputText id="firstName_editable" size="12" validatorMessage="#{uiconsts['enter_valid_string']}"
+                    value="#{doctor.firstName}" rendered="#{doctor.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="firstName_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_LastName']}</f:facet>
+                  <h:outputText value="#{doctor.lastName}" rendered="#{not doctor.editable}" />
+                  <h:inputText id="lastName_editable" size="12" validatorMessage="#{uiconsts['enter_valid_string']}"
+                    value="#{doctor.lastName}" rendered="#{doctor.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="lastName_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_Credential']}</f:facet>
+                  <h:outputText value="#{doctor.credential}" rendered="#{not doctor.editable}" />
+                  <h:inputText id="credential_editable" size="12" validatorMessage="#{uiconsts['enter_valid_credential']}"
+                    value="#{doctor.credential}" rendered="#{doctor.editable}">
+                    <f:validateLength maximum="45" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="credential_editable" style="color:red" />
+                </h:column>
+                <!-- Action column -->
+                <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                  <f:facet name="header">#{uiconsts['columnLabel_Action']}</f:facet>
+                  <h:commandLink action="#{doctorController.editDoctor(doctor)}" rendered="#{not doctor.editable}">
+                    <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{doctorController.updateDoctor(doctor)}" rendered="#{doctor.editable}">
+                    <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{doctorController.cancelUpdate(doctor)}" immediate="true"
+                    rendered="#{doctor.editable}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:panelGroup rendered="#{not doctor.editable}">
+                    <a href="#" data-toggle="modal" data-target="#removeDoctorModal#{doctor.id}"><span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" /></a>
+                    <div class="modal fade" tabindex="-1" role="dialog" id="removeDoctorModal#{doctor.id}">
+                      <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&#8855;</span></button>
+                          </div>
+                          <div class="modal-body">
+                            <p>#{uiconsts['rusd']} (#{doctor.id})</p>
+                          </div>
+                          <div class="modal-footer">
+                            <div class="form-group last text-right">
+                              <button type="button" class="btn btn-outline-default" data-dismiss="modal">#{uiconsts['cancelLabel']}</button>
+                              <h:panelGroup>
+                                <button type="button" class="btn btn-outline-dark" data-dismiss="modal">#{uiconsts['deleteLabel']}
+                                  <f:ajax event="click" listener="#{doctorController.deleteDoctor(doctor.id)}" render="@form :doctorList"/>
+                                </button>
+                              </h:panelGroup>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </h:panelGroup>
+                </h:column>
+              </h:dataTable>
+              <h:panelGroup class="refreshFooter">
+                <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{doctorController.refreshDoctorForm()}" />
+              </h:panelGroup>
+            </h:panelGroup>
+          </h:form>
+          <h:messages globalOnly="true" layout="table" styleClass="alert alert-danger"/>
+        </h:panelGroup>
+
+
 
         
 
