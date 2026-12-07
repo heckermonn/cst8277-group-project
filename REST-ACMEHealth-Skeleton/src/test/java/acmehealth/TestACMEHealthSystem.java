@@ -82,6 +82,7 @@ public class TestACMEHealthSystem {
         webTarget = client.target(uri);
     }
 
+    // GET /patient as ADMIN_ROLE returns 200 and the 2 seeded patients (provided sample test)
     @Test
     public void test01_get_all_patients_with_adminrole() throws JsonMappingException, JsonProcessingException {
         Response response = webTarget
@@ -96,6 +97,7 @@ public class TestACMEHealthSystem {
         assertThat(patients, hasSize(2));
     }
     
-    // TODO TACMEHS 01 - Add your meaningful JUnit tests here.
+    // The rest of the tests are in TestAppointmentAndSecurity (Part A), TestDoctorProcedure (Part B)
+    // and TestSupportGroup (Part C).
 
 }

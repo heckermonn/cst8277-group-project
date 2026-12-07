@@ -43,7 +43,6 @@ public class MainController implements Serializable, MyConstants {
     @Inject
     protected ProcedureController procedureController;
 
-    //TODO Add your own controllers here
 
     @Inject
     protected AppointmentController appointmentController;
@@ -82,7 +81,6 @@ public class MainController implements Serializable, MyConstants {
     		break;
     		case MEDICAL_PROCEDURE_MANAGEMENT: procedureController.loadProcedures();
     		break;
-    		//TODO Add your own cases here
     		case SET_UP_APPOINTMENT:
     		case ASSIGN_DOCTOR:
     		case SET_APPOINTMENT_STATUS: appointmentController.loadAppointments();

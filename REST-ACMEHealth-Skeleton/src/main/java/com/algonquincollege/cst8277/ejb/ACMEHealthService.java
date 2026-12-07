@@ -71,7 +71,6 @@ public class ACMEHealthService implements Serializable {
     private static final Logger LOG = LogManager.getLogger();
     
     private static final String READ_ALL_INSURANCE_PLANS = "SELECT name FROM insurance_plan";
-    //TODO ACMEHS01 - Add your query constants here.
     private static final String READ_ALL_QUARTERS = "SELECT name FROM quarter";
     private static final String READ_ALL_APPOINTMENT_STATUSES = "SELECT status FROM appointment_status";
     private static final String READ_ALL_CREDENTIALS = "SELECT name FROM credential";

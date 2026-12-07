@@ -42,7 +42,6 @@ public interface MyConstants {
     public static final String PATIENT_RESOURCE_NAME =  "patient";
     public static final String INSURANCE_PLAN_RESOURCE_PATH = SLASH + "insuranceplan";
     
-    //TODO MC01 - Add your own constants here.
 
     // Appointment resource constants
     public static final String APPOINTMENT_RESOURCE_NAME = "appointment";
