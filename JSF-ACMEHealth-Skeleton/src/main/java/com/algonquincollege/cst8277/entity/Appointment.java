@@ -9,6 +9,8 @@ package com.algonquincollege.cst8277.entity;
 import java.io.Serializable;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import jakarta.persistence.Access;
 import jakarta.persistence.AccessType;
 import jakarta.persistence.Basic;
@@ -30,13 +32,21 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "appointment")
 @Access(AccessType.FIELD)
-@NamedQuery(name = Appointment.ALL_APPOINTMENTS_QUERY_NAME, query = "SELECT a FROM Appointment a")
-@NamedQuery(name = Appointment.QUERY_SPECIFIC_APPOINTMENT, query = "SELECT a FROM Appointment a WHERE a.patient.id = :param1 AND a.procedure.id = :param2")
+// Lab 4: leave out null fields (e.g. doctor before one is assigned)
+@JsonInclude(JsonInclude.Include.NON_NULL)
+// Relations are LAZY, so JOIN FETCH them for the REST layer (see appendix on Fetch Strategy)
+@NamedQuery(name = Appointment.ALL_APPOINTMENTS_QUERY_NAME,
+    query = "SELECT DISTINCT a FROM Appointment a LEFT JOIN FETCH a.patient LEFT JOIN FETCH a.procedure LEFT JOIN FETCH a.doctor")
+@NamedQuery(name = Appointment.QUERY_SPECIFIC_APPOINTMENT,
+    query = "SELECT DISTINCT a FROM Appointment a LEFT JOIN FETCH a.patient LEFT JOIN FETCH a.procedure LEFT JOIN FETCH a.doctor WHERE a.patient.id = :param1 AND a.procedure.id = :param2")
+@NamedQuery(name = Appointment.QUERY_APPOINTMENTS_BY_PATIENT,
+    query = "SELECT DISTINCT a FROM Appointment a LEFT JOIN FETCH a.patient LEFT JOIN FETCH a.procedure LEFT JOIN FETCH a.doctor WHERE a.patient.id = :param1")
 public class Appointment extends PojoBaseCompositeKey<AppointmentPK> implements Serializable {
 	private static final long serialVersionUID = 1L;
 
 	public static final String ALL_APPOINTMENTS_QUERY_NAME = "Appointment.findAll";
     public static final String QUERY_SPECIFIC_APPOINTMENT = "Appointment.findSpecificAppointment";
+    public static final String QUERY_APPOINTMENTS_BY_PATIENT = "Appointment.findByPatient";
 
     // Hint - What annotation is used for a composite primary key type?
 	@EmbeddedId
@@ -44,23 +54,31 @@ public class Appointment extends PojoBaseCompositeKey<AppointmentPK> implements 
 
 	// @MapsId is used to map a part of composite key to an entity.
 	@MapsId("patientId")
-    @ManyToOne(cascade = CascadeType.ALL, optional = false, fetch = FetchType.LAZY)
+    // MERGE (not ALL): removing an appointment must never cascade a remove to its patient
+    @ManyToOne(cascade = CascadeType.MERGE, optional = false, fetch = FetchType.LAZY)
 	@JoinColumn(name = "patient_id", referencedColumnName = "patient_id", nullable = false)
 	protected Patient patient;
 
-	//TODO A01 - Add missing annotations.  Similar to patient, this field is a part of the composite key of this entity.  What should be the cascade and fetch types?  Reference to a procedure is not optional.
+	@MapsId("procedureId")
+	@ManyToOne(cascade = CascadeType.MERGE, optional = false, fetch = FetchType.LAZY)
+	@JoinColumn(name = "procedure_id", referencedColumnName = "procedure_id", nullable = false)
 	protected Procedure procedure;
 
-	//TODO A02 - Add missing annotations.  What should be the cascade and fetch types?
+	// Doctor is optional: an appointment can be set up first and have a doctor assigned later
+	@ManyToOne(cascade = CascadeType.MERGE, optional = true, fetch = FetchType.LAZY)
+	@JoinColumn(name = "doctor_id", referencedColumnName = "doctor_id", nullable = true)
 	protected Doctor doctor;
 
-	//TODO A03 - Add missing annotations.
+	@Basic(optional = false)
+	@Column(name = "year", nullable = false)
 	protected int year;
 
-	//TODO A04 - Add missing annotations.
+	@Basic(optional = false)
+	@Column(name = "quarter", nullable = false, length = 6)
 	protected String quarter;
 
-	//TODO A05 - Add missing annotations.
+	@Basic(optional = true)
+	@Column(name = "appointment_status", nullable = true, length = 3)
 	protected String appointmentStatus;
 
 	public Appointment() {

@@ -56,6 +56,14 @@ public interface MyConstants {
     
     //TODO Add your own resource constants here
 
+    // Appointments (Louis Tran)
+    public static final String APPOINTMENT_RESOURCE_NAME = "appointment";
+    public static final String APPOINTMENT_PATIENT_PATH = SLASH + "patient" + SLASH;
+    public static final String APPOINTMENT_PROCEDURE_PATH = SLASH + "procedure" + SLASH;
+    public static final String APPOINTMENT_DOCTOR_PATH = SLASH + "doctor" + SLASH;
+    public static final String QUARTER_RESOURCE_PATH = SLASH + "quarter";
+    public static final String APPOINTMENT_STATUS_RESOURCE_PATH = SLASH + "status";
+
     
     
     public static final String ACCESS_REQUIRES_AUTHENTICATION =

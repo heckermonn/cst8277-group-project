@@ -358,6 +358,236 @@
 
         <!-- add your different panel groups here -->
 
+        <!-- panel group for set up appointment (Louis Tran) -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Set Up Appointment')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="setUpAppointment">
+              <h:commandLink action="#{appointmentController.toggleAdding()}">
+                <i class="fas fa-book" />&#xa0;<h:outputText value="#{uiconsts['addAppointmentTitle']}" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{appointmentController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_patientId-addon"><i class="fa fa-user fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_patientId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_patientId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.patientId}" a:placeholder="#{uiconsts['columnLabel_PatientId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_patientId" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_procedureId-addon"><i class="fa fa-folder fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_procedureId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_procedureId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.procedureId}" a:placeholder="#{uiconsts['columnLabel_ProcedureId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_procedureId" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_year-addon"><i class="fa fa-calendar fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_year" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_year-addon" required="true" requiredMessage="#{uiconsts['enter_valid_year']}"
+                      validatorMessage="#{uiconsts['enter_valid_year']}" converterMessage="#{uiconsts['enter_valid_year']}"
+                      value="#{appointmentView.year}" a:placeholder="#{uiconsts['columnLabel_Year']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_year" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_quarter-addon"><i class="fas fa-tree fa-fw"/></span>
+                    </div>
+                    <h:selectOneMenu id="appt_quarter" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_quarter-addon" required="true" requiredMessage="#{uiconsts['choose_quarter']}"
+                      value="#{appointmentView.quarter}">
+                      <f:selectItem itemLabel="#{uiconsts['columnLabel_Quarter']}" itemValue="#{null}" noSelectionOption="true" itemDisabled="true" />
+                      <f:selectItems value="#{appointmentController.quarters}"/>
+                    </h:selectOneMenu>
+                  </h:panelGroup>
+                  <h:message for="appt_quarter" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid columns="2" cellpadding="10">
+                  <h:commandLink action="#{appointmentView.addAppointment()}">
+                    <i class="fas fa-book fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{appointmentController.toggleAdding()}" immediate="true">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+        </h:panelGroup>
+
+        <!-- panel group for assign doctor (Louis Tran) -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Assign Doctor')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="assignDoctor">
+              <h:commandLink action="#{appointmentController.toggleAssigning()}">
+                <i class="fas fa-user" />&#xa0;<h:outputText value="#{uiconsts['assignDoctorTitle']}" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{appointmentController.assigning}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_patientId-addon"><i class="fa fa-user fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_patientId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_patientId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.patientId}" a:placeholder="#{uiconsts['columnLabel_PatientId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_patientId" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_procedureId-addon"><i class="fa fa-folder fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_procedureId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_procedureId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.procedureId}" a:placeholder="#{uiconsts['columnLabel_ProcedureId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_procedureId" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_doctorId-addon"><i class="fa fa-user fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_doctorId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_doctorId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.doctorId}" a:placeholder="#{uiconsts['columnLabel_DoctorId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_doctorId" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid columns="2" cellpadding="10">
+                  <h:commandLink action="#{appointmentView.assignDoctor()}">
+                    <i class="fas fa-user fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{appointmentController.toggleAssigning()}" immediate="true">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+        </h:panelGroup>
+
+        <!-- panel group for set appointment status (Louis Tran) -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Set Appointment Status')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="setAppointmentStatus">
+              <h:commandLink action="#{appointmentController.toggleSettingStatus()}">
+                <i class="fas fa-ruler-vertical" />&#xa0;<h:outputText value="#{uiconsts['assignAppointmentStatusTitle']}" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{appointmentController.settingStatus}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_patientId-addon"><i class="fa fa-user fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_patientId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_patientId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.patientId}" a:placeholder="#{uiconsts['columnLabel_PatientId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_patientId" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_procedureId-addon"><i class="fa fa-folder fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="appt_procedureId" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_procedureId-addon" required="true" requiredMessage="#{uiconsts['enter_valid_id']}"
+                      validatorMessage="#{uiconsts['enter_valid_id']}" converterMessage="#{uiconsts['enter_valid_id']}"
+                      value="#{appointmentView.procedureId}" a:placeholder="#{uiconsts['columnLabel_ProcedureId']}">
+                      <f:validateLongRange minimum="1" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="appt_procedureId" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="appt_status-addon"><i class="fas fa-ruler-vertical fa-fw"/></span>
+                    </div>
+                    <h:selectOneMenu id="appt_status" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="appt_status-addon" required="true" requiredMessage="#{uiconsts['choose_appointment_status']}"
+                      value="#{appointmentView.appointmentStatus}">
+                      <f:selectItem itemLabel="#{uiconsts['columnLabel_AppointmentStatus']}" itemValue="#{null}" noSelectionOption="true" itemDisabled="true" />
+                      <f:selectItems value="#{appointmentController.appointmentStatuses}"/>
+                    </h:selectOneMenu>
+                  </h:panelGroup>
+                  <h:message for="appt_status" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid columns="2" cellpadding="10">
+                  <h:commandLink action="#{appointmentView.setStatus()}">
+                    <i class="fas fa-ruler-vertical fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{appointmentController.toggleSettingStatus()}" immediate="true">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+        </h:panelGroup>
+
+        <!-- current appointments, shown under all three appointment screens (Louis Tran) -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Set Up Appointment' or mainController.optionChosen == 'Assign Doctor' or mainController.optionChosen == 'Set Appointment Status')}">
+          <h:form id="appointmentList">
+            <h:dataTable value="#{appointmentController.appointments}" var="appointment"
+              styleClass="table table-striped table-bordered table-hover"
+              headerClass="thead-light">
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_PatientId']}</f:facet>
+                <h:outputText value="#{appointment.patient.id} - #{appointment.patient.firstName} #{appointment.patient.lastName}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_ProcedureId']}</f:facet>
+                <h:outputText value="#{appointment.procedure.id} - #{appointment.procedure.procedureTitle}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_Year']}</f:facet>
+                <h:outputText value="#{appointment.year}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_Quarter']}</f:facet>
+                <h:outputText value="#{appointment.quarter}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_AppointmentStatus']}</f:facet>
+                <h:outputText value="#{appointment.appointmentStatus}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_DoctorId']}</f:facet>
+                <h:outputText value="#{appointment.doctor.id} - #{appointment.doctor.firstName} #{appointment.doctor.lastName}"
+                  rendered="#{appointment.doctor ne null}" />
+              </h:column>
+            </h:dataTable>
+            <h:panelGroup class="refreshFooter">
+              <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{appointmentController.refreshAppointmentForm()}" />
+            </h:panelGroup>
+          </h:form>
+          <h:messages globalOnly="true" layout="table" styleClass="alert alert-danger"/>
+        </h:panelGroup>
 
         
 
