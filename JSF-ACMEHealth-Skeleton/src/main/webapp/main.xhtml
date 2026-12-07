@@ -685,6 +685,109 @@
 
         
 
+        <!-- panel group for support group management (Part C) -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Support Group Management')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="supportGroupForm">
+              <h4>
+                <i class="fa fa-users fa-fw" />&#xa0;<h:outputText value="#{supportGroupController.selectedId eq null ? uiconsts['addSupportGroupTitle'] : uiconsts['editSupportGroupTitle']}" />
+              </h4>
+              <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                <h:panelGroup class="input-group">
+                  <div class="input-group-prepend">
+                    <span class="input-group-text" id="sgName-addon"><i class="fa fa-edit fa-fw"/></span>
+                  </div>
+                  <h:inputText type="text" id="sg_name" styleClass="form-control placeholder-darkgray"
+                    aria-describedby="sgName-addon" required="true"
+                    requiredMessage="#{uiconsts['enter_valid_string']}"
+                    validatorMessage="#{uiconsts['enter_valid_string']}" value="#{supportGroupController.name}"
+                    a:placeholder="#{uiconsts['columnLabel_Name']}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                </h:panelGroup>
+                <h:message for="sg_name" style="color:red" />
+                <h:panelGroup class="input-group">
+                  <div class="input-group-prepend">
+                    <span class="input-group-text" id="sgDescription-addon"><i class="fa fa-edit fa-fw"/></span>
+                  </div>
+                  <h:inputText type="text" id="sg_description" styleClass="form-control placeholder-darkgray"
+                    aria-describedby="sgDescription-addon" required="true"
+                    requiredMessage="#{uiconsts['enter_valid_string']}"
+                    validatorMessage="#{uiconsts['enter_valid_string']}" value="#{supportGroupController.description}"
+                    a:placeholder="#{uiconsts['columnLabel_Description']}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                </h:panelGroup>
+                <h:message for="sg_description" style="color:red" />
+                <h:panelGroup>
+                  <!-- chronic_care is the discriminator column, so it can only be chosen when the group is created -->
+                  <h:selectBooleanCheckbox id="sg_chronicCare" value="#{supportGroupController.chronicCare}"
+                    disabled="#{supportGroupController.selectedId ne null}" />
+                  &#xa0;<h:outputLabel for="sg_chronicCare" value="#{uiconsts['columnLabel_ChronicCare']}" />
+                  <h:outputText value=" #{uiconsts['chronicCareFixedNote']}" rendered="#{supportGroupController.selectedId ne null}"
+                    style="color:gray" />
+                </h:panelGroup>
+                <h:outputText value="" />
+              </h:panelGrid>
+              <h:panelGrid columns="2" cellpadding="10">
+                <h:commandLink action="#{supportGroupController.save()}">
+                  <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                </h:commandLink>
+                <h:commandLink action="#{supportGroupController.cancelEdit()}" immediate="true"
+                  rendered="#{supportGroupController.selectedId ne null}">
+                  <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                </h:commandLink>
+              </h:panelGrid>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:panelGroup rendered="#{supportGroupController.message ne null}" class="alert alert-danger" layout="block">
+            <h:outputText value="#{uiconsts[supportGroupController.message]}" />
+          </h:panelGroup>
+          <h:form id="supportGroupList">
+            <h:dataTable value="#{supportGroupController.groups}" var="group"
+              styleClass="table table-striped table-bordered table-hover"
+              headerClass="thead-light"
+              captionClass="text-center">
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_Id']}</f:facet>
+                <h:outputText value="#{group['id']}" style="color:#000;" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_Name']}</f:facet>
+                <h:outputText value="#{group['name']}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_Description']}</f:facet>
+                <h:outputText value="#{group['description']}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_ChronicCare']}</f:facet>
+                <h:outputText value="#{group['chronicCare'] ? uiconsts['yesLabel'] : uiconsts['noLabel']}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_MemberCount']}</f:facet>
+                <h:outputText value="#{group['memberCount']}" />
+              </h:column>
+              <!-- Action column -->
+              <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                <f:facet name="header">#{uiconsts['columnLabel_Action']}</f:facet>
+                <h:commandLink action="#{supportGroupController.edit(group)}">
+                  <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                </h:commandLink>
+                &#xa0;
+                <h:commandLink action="#{supportGroupController.delete(group)}"
+                  onclick="return confirm('#{uiconsts['rusg']} (#{group['id']})');">
+                  <span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" />
+                </h:commandLink>
+              </h:column>
+            </h:dataTable>
+            <h:panelGroup class="refreshFooter">
+              <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{supportGroupController.refresh()}" />
+            </h:panelGroup>
+          </h:form>
+        </h:panelGroup>
+
         <!-- panel group for set up appointment (Louis Tran) -->
         <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Set Up Appointment')}">
           <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
@@ -916,9 +1019,69 @@
           <h:messages globalOnly="true" layout="table" styleClass="alert alert-danger"/>
         </h:panelGroup>
 
-        
-
-        
+        <!-- panel group for join support group (Part C) -->
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Join Support Group')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="joinSupportGroup">
+              <h4>
+                <i class="fa fa-user-plus fa-fw" />&#xa0;<h:outputText value="#{uiconsts['joinSupportGroupTitle']}" />
+              </h4>
+              <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                <h:selectOneMenu id="join_group" styleClass="form-control placeholder-darkgray" required="true"
+                  requiredMessage="#{uiconsts['choose_support_group']}"
+                  value="#{supportGroupController.joinGroupId}">
+                  <f:selectItem itemLabel="#{uiconsts['columnLabel_SupportGroup']}" itemValue="#{null}" noSelectionOption="true" />
+                  <f:selectItems value="#{supportGroupController.groups}" var="g"
+                    itemValue="#{g['id']}" itemLabel="#{g['name']}" />
+                </h:selectOneMenu>
+                <h:message for="join_group" style="color:red" />
+                <h:selectOneMenu id="join_patient" styleClass="form-control placeholder-darkgray" required="true"
+                  requiredMessage="#{uiconsts['choose_patient']}"
+                  value="#{supportGroupController.joinPatientId}">
+                  <f:selectItem itemLabel="#{uiconsts['columnLabel_Patient']}" itemValue="#{null}" noSelectionOption="true" />
+                  <f:selectItems value="#{supportGroupController.patients}" var="p"
+                    itemValue="#{p.id}" itemLabel="#{p.id} - #{p.firstName} #{p.lastName}" />
+                </h:selectOneMenu>
+                <h:message for="join_patient" style="color:red" />
+              </h:panelGrid>
+              <h:panelGrid columns="1" cellpadding="10">
+                <h:commandLink action="#{supportGroupController.join()}">
+                  <i class="fa fa-user-plus fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['joinLabel']}" />
+                </h:commandLink>
+              </h:panelGrid>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:panelGroup rendered="#{supportGroupController.message ne null}" class="alert alert-danger" layout="block">
+            <h:outputText value="#{uiconsts[supportGroupController.message]}" />
+          </h:panelGroup>
+          <h:form id="joinSupportGroupList">
+            <h:dataTable value="#{supportGroupController.groups}" var="group"
+              styleClass="table table-striped table-bordered table-hover"
+              headerClass="thead-light"
+              captionClass="text-center">
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_Id']}</f:facet>
+                <h:outputText value="#{group['id']}" style="color:#000;" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_SupportGroup']}</f:facet>
+                <h:outputText value="#{group['name']}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_ChronicCare']}</f:facet>
+                <h:outputText value="#{group['chronicCare'] ? uiconsts['yesLabel'] : uiconsts['noLabel']}" />
+              </h:column>
+              <h:column>
+                <f:facet name="header">#{uiconsts['columnLabel_MemberCount']}</f:facet>
+                <h:outputText value="#{group['memberCount']}" />
+              </h:column>
+            </h:dataTable>
+            <h:panelGroup class="refreshFooter">
+              <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{supportGroupController.refresh()}" />
+            </h:panelGroup>
+          </h:form>
+        </h:panelGroup>
 
       </div>
     </div>

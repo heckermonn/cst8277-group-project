@@ -74,6 +74,12 @@ public class SupportGroupController implements Serializable, MyConstants {
         groups = r.readEntity(new GenericType<List<Map<String, Object>>>() {});
     }
 
+    // reload the groups and clear the last message (used when a support group screen is opened / refreshed)
+    public void refresh() {
+        message = null;
+        loadGroups();
+    }
+
     public void save() {
         Map<String, Object> body = new HashMap<>();
         body.put("name", name);
