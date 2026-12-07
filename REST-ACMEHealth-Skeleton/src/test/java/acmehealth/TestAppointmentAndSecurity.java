@@ -19,7 +19,6 @@ import static com.algonquincollege.cst8277.utility.MyConstants.DEFAULT_ADMIN_USE
 import static com.algonquincollege.cst8277.utility.MyConstants.DEFAULT_ADMIN_USER_PASSWORD;
 import static com.algonquincollege.cst8277.utility.MyConstants.DEFAULT_USER;
 import static com.algonquincollege.cst8277.utility.MyConstants.DEFAULT_USER_PASSWORD;
-import static org.hamcrest.CoreMatchers.everyItem;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
@@ -28,7 +27,6 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
-import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.collection.IsCollectionWithSize.hasSize;
 
 import java.lang.invoke.MethodHandles;
@@ -310,7 +308,9 @@ public class TestAppointmentAndSecurity {
         assertThat(response.getStatus(), is(200));
         List<Appointment> appointments = response.readEntity(new GenericType<List<Appointment>>(){});
         assertThat(appointments, hasSize(1));
-        assertThat(appointments, everyItem(hasProperty("patient", hasProperty("id", is(OWN_PATIENT_ID)))));
+        for (Appointment appointment : appointments) {
+            assertThat(appointment.getPatient().getId(), is(OWN_PATIENT_ID));
+        }
     }
 
     /**
